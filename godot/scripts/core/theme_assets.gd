@@ -91,7 +91,7 @@ static func apply_props(props: Array) -> Array:
 ## 사람 캐릭터 파일 (테마 맵이면 겨울 옷 버전)
 static func main_human() -> Dictionary:
 	if Params.MAP_THEME == "christmas" and ResourceLoader.exists(dir() + "characters/main_winter.glb"):
-		return {"glb": dir() + "characters/main_winter.glb", "smile": dir() + "characters/main_winter_smile.jpg"}
+		return {"glb": dir() + "characters/main_winter.glb", "smile": dir() + "characters/main_winter_smile.png"}
 	return {}
 
 
@@ -103,5 +103,5 @@ static func npc_dir() -> String:
 
 static func grandma() -> Dictionary:
 	if Params.MAP_THEME == "christmas" and ResourceLoader.exists(dir() + "characters/npc03/npc_03_nordic.glb"):
-		return {"glb": dir() + "characters/npc03/npc_03_nordic.glb", "smile": dir() + "characters/npc03/npc_03_nordic_smile.jpg", "scale": 1.2595211971716092}
+		return {"glb": dir() + "characters/npc03/npc_03_nordic.glb", "smile": dir() + "characters/npc03/npc_03_nordic_smile.png", "scale": 1.2595211971716092}
 	return {}

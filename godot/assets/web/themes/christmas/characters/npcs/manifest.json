@@ -1,300 +1,390 @@
 {
- "targetHeight": 2.4,
- "characters": [
-  {
-   "id": "npc_05",
-   "name": "npc_05_peter_pan",
-   "glb": "glb/npc_05_peter_pan.glb",
-   "height": 2.168556326068938,
-   "scale": 1.1067270751277247,
-   "forward": "+Z",
-   "origin": {
-    "groundY": 0,
-    "soleCenterXZ": [
-     0,
-     0
-    ]
-   },
-   "defaultAnimation": "Idle",
-   "animations": [
+  "targetHeight": 2.4,
+  "characters": [
     {
-     "name": "Idle",
-     "duration": 2.4,
-     "loop": true
+      "id": "npc_05",
+      "name": "npc_05_peter_pan",
+      "glb": "glb/npc_05_peter_pan.glb",
+      "height": 2.168556326068938,
+      "scale": 1.1067270751277247,
+      "forward": "+Z",
+      "origin": {
+        "groundY": 0,
+        "soleCenterXZ": [
+          0,
+          0
+        ]
+      },
+      "defaultAnimation": "Idle",
+      "animations": [
+        {
+          "name": "Idle",
+          "duration": 2.4,
+          "loop": true
+        },
+        {
+          "name": "Wave",
+          "duration": 2.066666666666667,
+          "loop": false,
+          "returnTo": "Idle"
+        },
+        {
+          "name": "Walk",
+          "duration": 0.9166666666666667,
+          "loop": true
+        }
+      ],
+      "face": {
+        "mesh": "Body",
+        "material": "Body_baked_0",
+        "slot": "map",
+        "trigger": "Wave",
+        "textures": [
+          {
+            "state": "neutral",
+            "name": "Body",
+            "embedded": true
+          },
+          {
+            "state": "smile",
+            "path": "textures/npc_05_peter_pan.png",
+            "embedded": false
+          }
+        ],
+        "method": "Swap Body_baked_0 base color map for the smile PNG during the trigger clip and restore the embedded map on return."
+      },
+      "tris": 14682,
+      "fileSize": 8560948,
+      "wave": {
+        "hand": "both",
+        "foot": "none"
+      },
+      "walkSpeed": 0.96,
+      "walk": {
+        "stepDistance": 0.44,
+        "cycleDistance": 0.88,
+        "cycleSeconds": 0.9166666666666667,
+        "inPlace": true,
+        "crossfadeSeconds": 0.24,
+        "contactPhase": {
+          "left": 0,
+          "right": 0.5
+        }
+      },
+      "label": "Npc 05 Peter Pan"
     },
     {
-     "name": "Wave",
-     "duration": 2.066666666666667,
-     "loop": false,
-     "returnTo": "Idle"
-    }
-   ],
-   "face": {
-    "mesh": "Body",
-    "material": "Body_baked_0",
-    "slot": "map",
-    "trigger": "Wave",
-    "textures": [
-     {
-      "state": "neutral",
-      "name": "Body",
-      "embedded": true
-     },
-     {
-      "state": "smile",
-      "path": "textures/npc_05_peter_pan.jpg",
-      "embedded": false
-     }
-    ],
-    "method": "Swap Body_baked_0 base color map for the smile PNG during the trigger clip and restore the embedded map on return."
-   },
-   "tris": 14682,
-   "fileSize": 8131088,
-   "wave": {
-    "hand": "both",
-    "foot": "none"
-   }
-  },
-  {
-   "id": "npc_06",
-   "name": "npc_06_red_hood",
-   "glb": "glb/npc_06_red_hood.glb",
-   "height": 1.9588212659582496,
-   "scale": 1.2252266409952044,
-   "forward": "+Z",
-   "origin": {
-    "groundY": 0,
-    "soleCenterXZ": [
-     0,
-     0
-    ]
-   },
-   "defaultAnimation": "Idle",
-   "animations": [
-    {
-     "name": "Idle",
-     "duration": 2.4,
-     "loop": true
+      "id": "npc_06",
+      "name": "npc_06_red_hood",
+      "glb": "glb/npc_06_red_hood.glb",
+      "height": 1.9588212659582496,
+      "scale": 1.2252266409952044,
+      "forward": "+Z",
+      "origin": {
+        "groundY": 0,
+        "soleCenterXZ": [
+          0,
+          0
+        ]
+      },
+      "defaultAnimation": "Idle",
+      "animations": [
+        {
+          "name": "Idle",
+          "duration": 2.4,
+          "loop": true
+        },
+        {
+          "name": "Wave",
+          "duration": 2.1,
+          "loop": false,
+          "returnTo": "Idle",
+          "description": "사탕 지팡이 내밀기"
+        },
+        {
+          "name": "Walk",
+          "duration": 0.9166666666666667,
+          "loop": true
+        }
+      ],
+      "wave": {
+        "description": "사탕 지팡이 내밀기"
+      },
+      "face": {
+        "mesh": "Body",
+        "material": "Body_baked_0",
+        "slot": "map",
+        "trigger": "Wave",
+        "textures": [
+          {
+            "state": "neutral",
+            "name": "Body",
+            "embedded": true
+          },
+          {
+            "state": "smile",
+            "path": "textures/npc_06_red_hood.png",
+            "embedded": false
+          }
+        ],
+        "method": "Swap material.map for the smile PNG during Wave, then restore the embedded map."
+      },
+      "secondaryBones": [
+        "Cape_Tip",
+        "Hood_Tip"
+      ],
+      "tris": 14517,
+      "fileSize": 8123656,
+      "prop": {
+        "object": "Cane",
+        "parentBone": "Hand.R",
+        "binding": "bone parent",
+        "texture": "textures/Cane.png"
+      },
+      "walkSpeed": 0.96,
+      "walk": {
+        "stepDistance": 0.44,
+        "cycleDistance": 0.88,
+        "cycleSeconds": 0.9166666666666667,
+        "inPlace": true,
+        "crossfadeSeconds": 0.24,
+        "contactPhase": {
+          "left": 0,
+          "right": 0.5
+        }
+      },
+      "label": "Npc 06 Red Hood"
     },
     {
-     "name": "Wave",
-     "duration": 2.1,
-     "loop": false,
-     "returnTo": "Idle",
-     "description": "사탕 지팡이 내밀기"
-    }
-   ],
-   "wave": {
-    "description": "사탕 지팡이 내밀기"
-   },
-   "face": {
-    "mesh": "Body",
-    "material": "Body_baked_0",
-    "slot": "map",
-    "trigger": "Wave",
-    "textures": [
-     {
-      "state": "neutral",
-      "name": "Body",
-      "embedded": true
-     },
-     {
-      "state": "smile",
-      "path": "textures/npc_06_red_hood.jpg",
-      "embedded": false
-     }
-    ],
-    "method": "Swap material.map for the smile PNG during Wave, then restore the embedded map."
-   },
-   "secondaryBones": [
-    "Cape_Tip",
-    "Hood_Tip"
-   ],
-   "tris": 14517,
-   "fileSize": 7711312,
-   "prop": {
-    "object": "Cane",
-    "parentBone": "Hand.R",
-    "binding": "bone parent",
-    "texture": "textures/npc_06_red_hood_cane.png"
-   }
-  },
-  {
-   "id": "npc_07",
-   "name": "npc_07_reindeer",
-   "glb": "glb/npc_07_reindeer.glb",
-   "height": 2.002285495167598,
-   "scale": 1.198630268157195,
-   "forward": "+Z",
-   "origin": {
-    "groundY": 0,
-    "soleCenterXZ": [
-     0,
-     0
-    ]
-   },
-   "defaultAnimation": "Idle",
-   "animations": [
-    {
-     "name": "Idle",
-     "duration": 2.4,
-     "loop": true
+      "id": "npc_07",
+      "name": "npc_07_reindeer",
+      "glb": "glb/npc_07_reindeer.glb",
+      "height": 2.002285495167598,
+      "scale": 1.198630268157195,
+      "forward": "+Z",
+      "origin": {
+        "groundY": 0,
+        "soleCenterXZ": [
+          0,
+          0
+        ]
+      },
+      "defaultAnimation": "Idle",
+      "animations": [
+        {
+          "name": "Idle",
+          "duration": 2.4,
+          "loop": true
+        },
+        {
+          "name": "Wave",
+          "duration": 2.1,
+          "loop": false,
+          "returnTo": "Idle",
+          "description": "깡충 착지 후 한 발에 체중을 싣고 반대발을 들어 균형 잡기"
+        },
+        {
+          "name": "Walk",
+          "duration": 0.9166666666666667,
+          "loop": true
+        }
+      ],
+      "wave": {
+        "description": "깡충 착지 후 한 발에 체중을 싣고 반대발을 들어 균형 잡기"
+      },
+      "face": {
+        "mesh": "Body",
+        "material": "Body_baked_0",
+        "slot": "map",
+        "trigger": "Wave",
+        "textures": [
+          {
+            "state": "neutral",
+            "name": "Body",
+            "embedded": true
+          },
+          {
+            "state": "smile",
+            "path": "textures/npc_07_reindeer.png",
+            "embedded": false
+          }
+        ],
+        "method": "Swap material.map for the smile PNG during Wave, then restore the embedded map."
+      },
+      "secondaryBones": [
+        "Antler.L",
+        "Antler.R",
+        "Fawn_Ear.L",
+        "Fawn_Ear.R"
+      ],
+      "tris": 14287,
+      "fileSize": 10822536,
+      "walkSpeed": 0.96,
+      "walk": {
+        "stepDistance": 0.44,
+        "cycleDistance": 0.88,
+        "cycleSeconds": 0.9166666666666667,
+        "inPlace": true,
+        "crossfadeSeconds": 0.24,
+        "contactPhase": {
+          "left": 0,
+          "right": 0.5
+        }
+      },
+      "label": "Npc 07 Reindeer"
     },
     {
-     "name": "Wave",
-     "duration": 2.1,
-     "loop": false,
-     "returnTo": "Idle",
-     "description": "깡충 착지 후 한 발에 체중을 싣고 반대발을 들어 균형 잡기"
-    }
-   ],
-   "wave": {
-    "description": "깡충 착지 후 한 발에 체중을 싣고 반대발을 들어 균형 잡기"
-   },
-   "face": {
-    "mesh": "Body",
-    "material": "Body_baked_0",
-    "slot": "map",
-    "trigger": "Wave",
-    "textures": [
-     {
-      "state": "neutral",
-      "name": "Body",
-      "embedded": true
-     },
-     {
-      "state": "smile",
-      "path": "textures/npc_07_reindeer.jpg",
-      "embedded": false
-     }
-    ],
-    "method": "Swap material.map for the smile PNG during Wave, then restore the embedded map."
-   },
-   "secondaryBones": [
-    "Antler.L",
-    "Antler.R",
-    "Fawn_Ear.L",
-    "Fawn_Ear.R"
-   ],
-   "tris": 14287,
-   "fileSize": 7810696
-  },
-  {
-   "id": "npc_08",
-   "name": "npc_08_holly_beret",
-   "glb": "glb/npc_08_holly_beret.glb",
-   "height": 2.0111527862027287,
-   "scale": 1.1933454367390237,
-   "forward": "+Z",
-   "origin": {
-    "groundY": 0,
-    "soleCenterXZ": [
-     0,
-     0
-    ]
-   },
-   "defaultAnimation": "Idle",
-   "animations": [
-    {
-     "name": "Idle",
-     "duration": 2.4,
-     "loop": true
+      "id": "npc_08",
+      "name": "npc_08_holly_beret",
+      "glb": "glb/npc_08_holly_beret.glb",
+      "height": 2.0111527862027287,
+      "scale": 1.1933454367390237,
+      "forward": "+Z",
+      "origin": {
+        "groundY": 0,
+        "soleCenterXZ": [
+          0,
+          0
+        ]
+      },
+      "defaultAnimation": "Idle",
+      "animations": [
+        {
+          "name": "Idle",
+          "duration": 2.4,
+          "loop": true
+        },
+        {
+          "name": "Wave",
+          "duration": 2.1,
+          "loop": false,
+          "returnTo": "Idle",
+          "description": "발끝을 콕 들며 가슴 앞에 손을 모으기"
+        },
+        {
+          "name": "Walk",
+          "duration": 0.9166666666666667,
+          "loop": true
+        }
+      ],
+      "wave": {
+        "description": "발끝을 콕 들며 가슴 앞에 손을 모으기"
+      },
+      "face": {
+        "mesh": "Body",
+        "material": "Body_baked_0",
+        "slot": "map",
+        "trigger": "Wave",
+        "textures": [
+          {
+            "state": "neutral",
+            "name": "Body",
+            "embedded": true
+          },
+          {
+            "state": "smile",
+            "path": "textures/npc_08_holly_beret.png",
+            "embedded": false
+          }
+        ],
+        "method": "Swap material.map for the smile PNG during Wave, then restore the embedded map."
+      },
+      "secondaryBones": [
+        "Beret_Pom",
+        "Hair_Tip.L",
+        "Hair_Tip.R"
+      ],
+      "tris": 12969,
+      "fileSize": 8928376,
+      "walkSpeed": 0.96,
+      "walk": {
+        "stepDistance": 0.44,
+        "cycleDistance": 0.88,
+        "cycleSeconds": 0.9166666666666667,
+        "inPlace": true,
+        "crossfadeSeconds": 0.24,
+        "contactPhase": {
+          "left": 0,
+          "right": 0.5
+        }
+      },
+      "label": "Npc 08 Holly Beret"
     },
     {
-     "name": "Wave",
-     "duration": 2.1,
-     "loop": false,
-     "returnTo": "Idle",
-     "description": "발끝을 콕 들며 가슴 앞에 손을 모으기"
+      "id": "npc_09",
+      "name": "npc_09_candy_bear",
+      "glb": "glb/npc_09_candy_bear.glb",
+      "height": 2.0362277538515627,
+      "scale": 1.1786500775565774,
+      "forward": "+Z",
+      "origin": {
+        "groundY": 0,
+        "soleCenterXZ": [
+          0,
+          0
+        ]
+      },
+      "defaultAnimation": "Idle",
+      "animations": [
+        {
+          "name": "Idle",
+          "duration": 2.4,
+          "loop": true
+        },
+        {
+          "name": "Wave",
+          "duration": 2.1,
+          "loop": false,
+          "returnTo": "Idle",
+          "description": "높이가 다른 두 번의 제자리 점프와 첫 점프부터 착지 직후까지 이어지는 연속 박수 두 번"
+        },
+        {
+          "name": "Walk",
+          "duration": 0.9166666666666667,
+          "loop": true
+        }
+      ],
+      "wave": {
+        "description": "높이가 다른 두 번의 제자리 점프와 첫 점프부터 착지 직후까지 이어지는 연속 박수 두 번"
+      },
+      "face": {
+        "mesh": "Body",
+        "material": "Body_baked_0",
+        "slot": "map",
+        "trigger": "Wave",
+        "textures": [
+          {
+            "state": "neutral",
+            "name": "Body",
+            "embedded": true
+          },
+          {
+            "state": "smile",
+            "path": "textures/npc_09_candy_bear.png",
+            "embedded": false
+          }
+        ],
+        "method": "Swap material.map for the smile PNG during Wave, then restore the embedded map."
+      },
+      "secondaryBones": [
+        "Bear_Ear.L",
+        "Bear_Ear.R"
+      ],
+      "tris": 10714,
+      "fileSize": 8373480,
+      "walkSpeed": 0.96,
+      "walk": {
+        "stepDistance": 0.44,
+        "cycleDistance": 0.88,
+        "cycleSeconds": 0.9166666666666667,
+        "inPlace": true,
+        "crossfadeSeconds": 0.24,
+        "contactPhase": {
+          "left": 0,
+          "right": 0.5
+        }
+      },
+      "label": "Npc 09 Candy Bear"
     }
-   ],
-   "wave": {
-    "description": "발끝을 콕 들며 가슴 앞에 손을 모으기"
-   },
-   "face": {
-    "mesh": "Body",
-    "material": "Body_baked_0",
-    "slot": "map",
-    "trigger": "Wave",
-    "textures": [
-     {
-      "state": "neutral",
-      "name": "Body",
-      "embedded": true
-     },
-     {
-      "state": "smile",
-      "path": "textures/npc_08_holly_beret.png",
-      "embedded": false
-     }
-    ],
-    "method": "Swap material.map for the smile PNG during Wave, then restore the embedded map."
-   },
-   "secondaryBones": [
-    "Beret_Pom",
-    "Hair_Tip.L",
-    "Hair_Tip.R"
-   ],
-   "tris": 12969,
-   "fileSize": 8579072
-  },
-  {
-   "id": "npc_09",
-   "name": "npc_09_candy_bear",
-   "glb": "glb/npc_09_candy_bear.glb",
-   "height": 2.0362277538515627,
-   "scale": 1.1786500775565774,
-   "forward": "+Z",
-   "origin": {
-    "groundY": 0,
-    "soleCenterXZ": [
-     0,
-     0
-    ]
-   },
-   "defaultAnimation": "Idle",
-   "animations": [
-    {
-     "name": "Idle",
-     "duration": 2.4,
-     "loop": true
-    },
-    {
-     "name": "Wave",
-     "duration": 2.1,
-     "loop": false,
-     "returnTo": "Idle",
-     "description": "높이가 다른 두 번의 제자리 점프와 첫 점프부터 착지 직후까지 이어지는 연속 박수 두 번"
-    }
-   ],
-   "wave": {
-    "description": "높이가 다른 두 번의 제자리 점프와 첫 점프부터 착지 직후까지 이어지는 연속 박수 두 번"
-   },
-   "face": {
-    "mesh": "Body",
-    "material": "Body_baked_0",
-    "slot": "map",
-    "trigger": "Wave",
-    "textures": [
-     {
-      "state": "neutral",
-      "name": "Body",
-      "embedded": true
-     },
-     {
-      "state": "smile",
-      "path": "textures/npc_09_candy_bear.jpg",
-      "embedded": false
-     }
-    ],
-    "method": "Swap material.map for the smile PNG during Wave, then restore the embedded map."
-   },
-   "secondaryBones": [
-    "Bear_Ear.L",
-    "Bear_Ear.R"
-   ],
-   "tris": 10714,
-   "fileSize": 8086320
-  }
- ]
+  ]
 }
