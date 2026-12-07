@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko">
+	<head>
+<script>(()=>{const u=new URL(location.href);if(!u.searchParams.has('exhibition')){u.searchParams.set('exhibition','1');history.replaceState(null,'',u)}})();</script>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
+		<meta name="theme-color" content="#fff6e6">
+		<title>MEOW VILLAGE · 냥냥 빌리지</title>
+		<style>
+html, body { margin: 0; padding: 0; border: 0; height: 100%; }
+body {
+	background: #fff6e6;
+	background-image: radial-gradient(circle at 20% 15%, #fffdf5 0, transparent 45%), radial-gradient(circle at 80% 85%, #e7ebd2 0, transparent 50%);
+	overflow: hidden;
+	touch-action: none;
+	font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+	color: #5b4636;
+}
+#frame { position: fixed; inset: 0; }
+#canvas { display: block; width: 100%; height: 100%; }
+#canvas:focus { outline: none; }
+/* 모바일 링크를 컴퓨터에서 열면: 가운데 휴대폰 크기 화면 */
+body.phone-frame #frame {
+	inset: auto;
+	left: 50%; top: 50%;
+	transform: translate(-50%, -50%);
+	border-radius: 28px;
+	overflow: hidden;
+	box-shadow: 0 18px 50px rgba(91, 70, 54, 0.22), 0 0 0 8px #fffdf7, 0 0 0 9px #ead9bd;
+}
+#status {
+	position: absolute; inset: 0;
+	display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 22px;
+	background: #fff6e6;
+	visibility: hidden;
+}
+#status-logo { width: min(62%, 440px); animation: bob 2.6s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+#status-bar { width: min(56%, 320px); height: 10px; border-radius: 99px; background: #efe4cf; overflow: hidden; }
+#status-fill { height: 100%; width: 8%; border-radius: 99px; background: #66753f; transition: width 0.25s; }
+#status-text { font-size: 14px; color: #9a836c; }
+#status-notice {
+	display: none; max-width: 80%;
+	background: #fde3d6; border-radius: 14px; color: #8a4a35;
+	line-height: 1.5; padding: 14px 18px; text-align: center; font-size: 14px;
+}
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+	<script>window.NYANG_PACK_PARTS = [{"url": "index.pck.0?v=ce52c09fa668", "size": 95000000}, {"url": "index.pck.1?v=ce52c09fa668", "size": 95000000}, {"url": "index.pck.2?v=ce52c09fa668", "size": 94182192}]; window.NYANG_COMPRESSED_PARTS = [{"url": "index.pck.0.gz?v=ce52c09fa668", "size": 95000000, "transfer_size": 88836450}, {"url": "index.pck.1.gz?v=ce52c09fa668", "size": 95000000, "transfer_size": 93101005}, {"url": "index.pck.2.gz?v=ce52c09fa668", "size": 94182192, "transfer_size": 93423590}]; window.NYANG_WASM_SIZE = 39514754;</script>
+	</head>
+	<body>
+		<div id="frame">
+			<canvas id="canvas">이 브라우저는 canvas를 지원하지 않아요.</canvas>
+			<div id="status">
+				<img id="status-logo" src="logo.svg" alt="MEOW VILLAGE">
+				<div id="status-bar"><div id="status-fill"></div></div>
+				<div id="status-text">마을을 준비하고 있어요…</div>
+				<div id="status-notice"></div>
+			</div>
+		</div>
+		<noscript>JavaScript를 켜 주세요.</noscript>
+
+		<script>
+// 모바일 링크: 페이지에서 window.NYANG_MOBILE = true 로 표시 (mobile/index.html)
+window.NYANG_MOBILE = window.NYANG_MOBILE || /[?&]mobile=1/.test(location.search);
+window.NYANG_BASE = window.NYANG_BASE || '';
+(function () {
+	const logo = document.getElementById('status-logo');
+	logo.src = window.NYANG_BASE + 'logo.svg';
+	const small = Math.min(window.innerWidth, window.innerHeight) < 600 || ('ontouchstart' in window && window.innerWidth < 900);
+	window.NYANG_RENDER_DPR = Math.min(window.devicePixelRatio || 1, (small || window.NYANG_MOBILE) ? 1.5 : 2);
+	window.NYANG_FRAMED = window.NYANG_MOBILE && !small;
+	if (window.NYANG_FRAMED) {
+		document.body.classList.add('phone-frame');
+		const frame = document.getElementById('frame');
+		const canvas = document.getElementById('canvas');
+		const fit = function () {
+			const h = Math.min(window.innerHeight - 48, 900);
+			const w = Math.round(h * 0.47);
+			frame.style.width = w + 'px';
+			frame.style.height = h + 'px';
+		const dpr = window.NYANG_RENDER_DPR;
+			canvas.width = Math.round(w * dpr);
+			canvas.height = Math.round(h * dpr);
+		};
+		fit();
+		window.addEventListener('resize', fit);
+	}
+	else {
+		const frame = document.getElementById('frame');
+		const canvas = document.getElementById('canvas');
+		const fit = function () {
+			canvas.width = Math.round(frame.clientWidth * window.NYANG_RENDER_DPR);
+			canvas.height = Math.round(frame.clientHeight * window.NYANG_RENDER_DPR);
+		};
+		fit();
+		window.addEventListener('resize', fit);
+	}
+}());
+		</script>
+		<script src="index.js?v=3ce696984dd7"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":284182192,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+if (window.NYANG_BASE) {
+	GODOT_CONFIG['executable'] = window.NYANG_BASE + GODOT_CONFIG['executable'];
+	GODOT_CONFIG['mainPack'] = window.NYANG_BASE + (GODOT_CONFIG['mainPack'] || 'index.pck');
+}
+if (window.NYANG_RENDER_DPR) {
+	GODOT_CONFIG['canvasResizePolicy'] = 0;   // 휴대폰 틀 크기는 위 스크립트가 맞춤
+}
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusFill = document.getElementById('status-fill');
+	const statusText = document.getElementById('status-text');
+	const statusNotice = document.getElementById('status-notice');
+	let initializing = true;
+
+	function hide() {
+		statusOverlay.remove();
+		initializing = false;
+	}
+
+	function fail(err) {
+		console.error(err);
+		statusNotice.textContent = (err instanceof Error ? err.message : String(err || '알 수 없는 오류가 났어요.'));
+		statusNotice.style.display = 'block';
+		statusText.textContent = '게임을 열지 못했어요';
+		initializing = false;
+	}
+
+	function progress(p) {
+		p = Math.max(0.04, Math.min(1, p));
+		statusFill.style.width = (p * 100).toFixed(1) + '%';
+		statusText.textContent = '마을을 준비하고 있어요… ' + Math.round(p * 100) + '%';
+	}
+
+	statusOverlay.style.visibility = 'visible';
+	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+	if (missing.length !== 0) {
+		fail('이 브라우저에서 필요한 기능이 없어요:\n' + missing.join('\n') + '\n최신 Chrome·Safari·Edge에서 열어 주세요.');
+		return;
+	}
+	const compressed = typeof DecompressionStream !== 'undefined' && window.NYANG_COMPRESSED_PARTS;
+	const parts = compressed || window.NYANG_PACK_PARTS;
+	if (!parts) {
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					progress(current / total);
+				}
+			},
+		}).then(hide, fail);
+		return;
+	}
+	// GitHub Pages는 파일 하나가 100MB를 넘지 못해서 게임 데이터(.pck)를 나눠 올림 → 여기서 받아 하나로 합침
+	const total = parts.reduce(function (s, p) { return s + p.size; }, 0);
+	const pack = new Uint8Array(total);
+	let loaded = 0;
+	let wasmLoaded = 0;
+	const wasmSize = window.NYANG_WASM_SIZE || 1;
+	function report() {
+		progress((loaded + wasmLoaded) / (total + wasmSize));
+	}
+	function fetchPart(part, offset) {
+		return fetch(window.NYANG_BASE + part.url).then(function (res) {
+			if (!res.ok) {
+				throw new Error('게임 데이터를 받지 못했어요 (' + res.status + ')');
+			}
+			const stream = compressed ? res.body.pipeThrough(new DecompressionStream('gzip')) : res.body;
+			const reader = stream.getReader();
+			let pos = offset;
+			function pump() {
+				return reader.read().then(function (r) {
+					if (r.done) {
+						if (pos !== offset + part.size) throw new Error('게임 데이터 크기가 올바르지 않아요. 새로고침해 주세요.');
+						return;
+					}
+					if (pos + r.value.length > offset + part.size) throw new Error('게임 데이터가 올바르지 않아요.');
+					pack.set(r.value, pos);
+					pos += r.value.length;
+					loaded += r.value.length;
+					report();
+					return pump();
+				});
+			}
+			return pump();
+		});
+	}
+	let offset = 0;
+	const jobs = parts.map(function (part) {
+		const job = fetchPart(part, offset);
+		offset += part.size;
+		return job;
+	});
+	const exe = GODOT_CONFIG['executable'];
+	const packName = 'index.pck';
+	Promise.all([
+		engine.init(exe).then(function () { wasmLoaded = wasmSize; report(); }),
+		Promise.all(jobs),
+	]).then(function () {
+		return engine.preloadFile(pack.buffer, packName);
+	}).then(function () {
+		return engine.start({ 'args': ['--main-pack', packName].concat(GODOT_CONFIG['args'] || []) });
+	}).then(hide, fail);
+}());
+		</script>
+	</body>
+</html>
+

@@ -1,0 +1,44 @@
+{
+  "pack_sha256": "ce52c09fa6683651c47a876448af4e46a603ce189843fa8bcd93c79fe8eff826",
+  "pack_size": 284182192,
+  "parts": [
+    {
+      "url": "index.pck.0?v=ce52c09fa668",
+      "size": 95000000
+    },
+    {
+      "url": "index.pck.1?v=ce52c09fa668",
+      "size": 95000000
+    },
+    {
+      "url": "index.pck.2?v=ce52c09fa668",
+      "size": 94182192
+    }
+  ],
+  "compressed_parts": [
+    {
+      "url": "index.pck.0.gz?v=ce52c09fa668",
+      "size": 95000000,
+      "transfer_size": 88836450
+    },
+    {
+      "url": "index.pck.1.gz?v=ce52c09fa668",
+      "size": 95000000,
+      "transfer_size": 93101005
+    },
+    {
+      "url": "index.pck.2.gz?v=ce52c09fa668",
+      "size": 94182192,
+      "transfer_size": 93423590
+    }
+  ],
+  "compressed_size": 275361045,
+  "wasm_size": 39514754,
+  "wasm_compressed_size": 10114291,
+  "mode": "exhibition",
+  "breed_cooldown_ms": 60000,
+  "growth_ms": 30000,
+  "local_only": false,
+  "ui_scale": 0.8,
+  "starting_coins": 999
+}
