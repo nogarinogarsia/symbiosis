@@ -88,6 +88,17 @@ func _start() -> void:
 		else: _show_title()
 
 
+## 맵 편집기: 장소·길이 바뀌면 마을을 통째로 다시 지음 (MapLayout.set_layout 뒤에 호출)
+func editor_rebuild_world() -> WorldView:
+	if world:
+		world.queue_free()
+	world = WorldView.new()
+	audio.world = world
+	add_child(world)
+	await get_tree().process_frame
+	return world
+
+
 ## 시작 화면: 마을 위에 로고만. 화면을 누르거나 아무 키나 누르면 게임으로
 func _show_title() -> void:
 	ui.visible = false
