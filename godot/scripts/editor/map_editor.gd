@@ -123,8 +123,28 @@ func _attach_world(world_view: WorldView) -> void:
 	props = layout["props"]
 	world.set_process(false)             # 집사 이동·카메라 따라가기 정지, 편집기가 카메라를 맡음
 	world.enabled = false
+	_populate_world()
 	_remap()
 	_refresh_handles()
+
+
+## 게임 UI가 하던 일: 이웃집·우리 크기·고양이를 게임 데이터로 채움 (편집 모드는 메모리 저장소의 새 게임 데이터)
+func _populate_world() -> void:
+	var g = GameState.current
+	if g == null: return
+	world.setup_npcs(g.npcs)
+	var pen: Dictionary = g.pen_status()
+	world.sync_pen(pen["level"], pen["capacity"], pen["count"])
+	var d := []
+	for c in g.my_cats():
+		d.append({"cat": c, "pen": "mine"})
+	for n in g.npcs:
+		for id in n["cats"]:
+			var c = g.cat(id)
+			if c != null:
+				d.append({"cat": c, "pen": "npc:" + n["id"]})
+	world.sync(d)
+	world.sync_shop_cats(g.shop_cats())
 
 
 # ───── 소품 ↔ 3D 오브젝트 ─────
