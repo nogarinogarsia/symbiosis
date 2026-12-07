@@ -48,13 +48,13 @@ body.phone-frame #frame {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="../index.icon.png" />
 <link rel="apple-touch-icon" href="../index.apple-touch-icon.png"/>
 
-	<script>window.NYANG_PACK_PARTS = [{"url": "index.pck.0?v=97a74e29f237", "size": 95000000}, {"url": "index.pck.1?v=97a74e29f237", "size": 95000000}, {"url": "index.pck.2?v=97a74e29f237", "size": 94192792}]; window.NYANG_COMPRESSED_PARTS = [{"url": "index.pck.0.gz?v=97a74e29f237", "size": 95000000, "transfer_size": 88836449}, {"url": "index.pck.1.gz?v=97a74e29f237", "size": 95000000, "transfer_size": 93101005}, {"url": "index.pck.2.gz?v=97a74e29f237", "size": 94192792, "transfer_size": 93433085}]; window.NYANG_WASM_SIZE = 39514754;</script>
+	<script>window.NYANG_PACK_PARTS = [{"url": "index.pck.0?v=65af73319963", "size": 95000000}, {"url": "index.pck.1?v=65af73319963", "size": 95000000}, {"url": "index.pck.2?v=65af73319963", "size": 95000000}, {"url": "index.pck.3?v=65af73319963", "size": 559012}]; window.NYANG_COMPRESSED_PARTS = [{"url": "index.pck.0.gz?v=65af73319963", "size": 95000000, "transfer_size": 88970609}, {"url": "index.pck.1.gz?v=65af73319963", "size": 95000000, "transfer_size": 92961618}, {"url": "index.pck.2.gz?v=65af73319963", "size": 95000000, "transfer_size": 94354101}, {"url": "index.pck.3.gz?v=65af73319963", "size": 559012, "transfer_size": 442472}]; window.NYANG_WASM_SIZE = 39514754;</script>
 	</head>
 	<body>
 		<div id="frame">
 			<canvas id="canvas">이 브라우저는 canvas를 지원하지 않아요.</canvas>
 			<div id="status">
-				<img id="status-logo" src="logo.svg" alt="MEOW VILLAGE">
+				<img id="status-logo" src="logo.png" alt="MEOW VILLAGE">
 				<div id="status-bar"><div id="status-fill"></div></div>
 				<div id="status-text">마을을 준비하고 있어요…</div>
 				<div id="status-notice"></div>
@@ -69,7 +69,7 @@ window.NYANG_MOBILE = window.NYANG_MOBILE || /[?&]mobile=1/.test(location.search
 window.NYANG_BASE = window.NYANG_BASE || '';
 (function () {
 	const logo = document.getElementById('status-logo');
-	logo.src = window.NYANG_BASE + 'logo.svg';
+	logo.src = window.NYANG_BASE + 'logo.png';
 	const small = Math.min(window.innerWidth, window.innerHeight) < 600 || ('ontouchstart' in window && window.innerWidth < 900);
 	window.NYANG_RENDER_DPR = Math.min(window.devicePixelRatio || 1, (small || window.NYANG_MOBILE) ? 1.5 : 2);
 	window.NYANG_FRAMED = window.NYANG_MOBILE && !small;
@@ -103,7 +103,7 @@ window.NYANG_BASE = window.NYANG_BASE || '';
 		</script>
 		<script src="../index.js?v=3ce696984dd7"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":284192792,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":285559012,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 if (window.NYANG_BASE) {
 	GODOT_CONFIG['executable'] = window.NYANG_BASE + GODOT_CONFIG['executable'];
