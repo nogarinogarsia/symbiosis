@@ -7,12 +7,17 @@ const HOLD_ACCEL := 2.1
 const RELEASE_ACCEL := 1.65
 const MAX_BAR_SPEED := .68
 const BAR_LENGTHS := [.24,.28,.32,.36,.40]
+## 고양이(얼굴)는 2차 시스템: 입력(스로틀) → 가속도 → 속도 → 위치. 멈추지 않고 미끄러지듯 움직인다.
+## [최고 속도, 가속도, 감쇠, 스로틀 바꾸는 간격 최소, 최대, 갑자기 반대로 꺾을 확률, 스로틀 변화 속도(초당), 고유 패턴 확률]
 const PROFILES := [
-	[.15,.60,1.6,2.2,.08,.18,.25,0.0],
-	[.22,.88,1.2,1.8,.10,.26,.20,0.0],
-	[.30,1.20,.9,1.4,.15,.36,.15,.10],
-	[.40,1.60,.65,1.1,.18,.46,.12,.20],
-	[.50,2.00,.5,.9,.22,.56,.10,.30]]
+	[.32,1.60,.6,.6,1.2,.22,3.2,0.0],
+	[.38,2.00,.55,.5,1.05,.28,4.0,0.0],
+	[.42,2.30,.5,.5,1.0,.30,4.4,.34],
+	[.51,2.90,.45,.4,.85,.36,5.4,.40],
+	[.58,3.50,.4,.35,.7,.42,6.4,.46]]
+## 등급별 고유 패턴: 레어=지그재그, 에픽=페인트(한쪽으로 밀다 확 꺾기), 미시컬=예고 후 돌진(+앞의 패턴도 섞음)
+const PATTERNS := [[],[],["zigzag"],["zigzag","feint"],["zigzag","feint","dash"]]
+const MAX_FACE_SPEED := .62
 var state := State.READY
 var bar := .5
 var bar_velocity := 0.0
@@ -27,13 +32,15 @@ var inside := true
 var warning := 0.0
 var rng: Rng
 var _accumulator := 0.0
-var _target := .5
-var _hold := 1.0
-var _dash_left := 0.0
-var _last_dash := -10.0
-var _last_direction := 0
-var _reversals := 0
-var _rested := false
+var _u := 0.0          # 현재 입력(-1..1): 가속도 방향·세기
+var _u_goal := 0.0
+var _next := 0.0       # 다음 입력 바꾸기까지
+var _pattern := ""
+var _pattern_left := 0.0
+var _pattern_tick := 0.0
+var _pattern_count := 0
+var _last_pattern := -10.0
+var _boost := 1.0
 var _outside := 0.0
 
 func _init(own_grade: int, other_grade: int, seed_value: String) -> void:
@@ -87,49 +94,86 @@ func _tick(held: bool) -> void:
 	if progress >= 1: state = State.SUCCESS
 	elif progress <= 0 or elapsed >= 30: state = State.FAILED
 
-func _choose_target() -> void:
+func _choose_input() -> void:
 	var p: Array = PROFILES[target_grade]
-	_hold = rng.range_f(p[2],p[3])
-	if not _rested and rng.chance(p[6]):
-		_rested = true
-		_target = face
-		face_velocity = 0
-		_hold = rng.range_f(.25,.45)
+	_next = rng.range_f(p[3],p[4])
+	# 고유 패턴 (시작 1.5초 뒤부터, 패턴 사이엔 쉬는 틈)
+	var kinds: Array = PATTERNS[target_grade]
+	if not kinds.is_empty() and elapsed>1.5 and elapsed-_last_pattern>=2.2 and rng.chance(p[7]):
+		_start_pattern(rng.pick(kinds))
 		return
-	_rested = false
-	var direction := 1 if rng.chance(.5) else -1
-	if face<.15: direction = 1
-	elif face>.85: direction = -1
-	elif _reversals>=2: direction = _last_direction
-	_reversals = _reversals+1 if _last_direction!=0 and direction!=_last_direction else 0
-	_last_direction = direction
-	var distance := rng.range_f(p[4],p[5])
-	if elapsed>1 and elapsed-_last_dash>=2 and rng.chance(p[7]):
-		warning = .18
-		_dash_left = .4
-		_last_dash = elapsed
-		distance = [.0,.0,.3,.4,.5][target_grade]
-		face_velocity = 0
-	_target = clampf(face+direction*distance,.05,.95)
+	var moving := signf(face_velocity) if absf(face_velocity)>.02 else 0.0
+	var dir := 1.0 if rng.chance(.5) else -1.0
+	# 가운데 쪽으로 조금 더 자주 가게 (벽에 붙어 있지 않게)
+	if rng.chance(clampf(absf(face-.5)*1.6,0,.8)): dir = -signf(face-.5)
+	if moving != 0 and rng.chance(p[5]): dir = -moving   # 갑자기 반대로 꺾기
+	_u_goal = dir*rng.range_f(.45,1.0)
+
+func _start_pattern(kind: String) -> void:
+	_pattern = kind
+	_last_pattern = elapsed
+	var toward_center := -signf(face-.5) if absf(face-.5)>.05 else (1.0 if rng.chance(.5) else -1.0)
+	match kind:
+		"zigzag":   # 짧게 좌우로 여러 번 흔들기
+			_pattern_count = 3 + rng.int_below(3)
+			_pattern_tick = rng.range_f(.28,.38)
+			_pattern_left = _pattern_tick
+			_u_goal = toward_center
+		"feint":    # 한쪽으로 세게 밀다가 확 반대로
+			_pattern_count = 1
+			_pattern_left = rng.range_f(.35,.5)
+			_u_goal = -toward_center if absf(face-.5)<.2 else toward_center
+		"dash":     # 노란 고리로 예고 → 멈칫하며 미끄러지다가 반대편으로 돌진
+			warning = .22
+			_pattern_count = 1
+			_pattern_left = .55
+			_u_goal = toward_center
+
+func _update_pattern() -> void:
+	if _pattern == "": return
+	if _pattern == "dash" and warning>0: return
+	_pattern_left -= STEP
+	if _pattern == "dash": _boost = 1.8
+	if _pattern_left > 0: return
+	match _pattern:
+		"zigzag":
+			_pattern_count -= 1
+			if _pattern_count > 0:
+				_u_goal = -signf(_u_goal)
+				_u = _u_goal*.4
+				_pattern_left = _pattern_tick
+				return
+		"feint":
+			if _pattern_count > 0:
+				_pattern_count = 0
+				_u_goal = -signf(_u_goal)
+				_pattern_left = .45
+				_boost = 1.4
+				return
+	_pattern = ""
+	_boost = 1.0
+	_next = rng.range_f(.3,.6)
 
 func _move_face() -> void:
+	var p: Array = PROFILES[target_grade]
 	if warning>0:
 		warning = maxf(0,warning-STEP)
-		return
-	if _dash_left<=0:
-		_hold -= STEP
-		if _hold<=0:
-			_choose_target()
-			if warning>0: return
-	var p: Array = PROFILES[target_grade]
-	var speed: float = p[0]*(1.25 if _dash_left>0 else 1.0)
-	var acceleration: float = p[1]*(1.5 if _dash_left>0 else 1.0)
-	var desired := clampf((_target-face)*4,-speed,speed)
-	face_velocity = move_toward(face_velocity,desired,acceleration*STEP)
-	var previous := face
-	face = clampf(face+face_velocity*STEP,.05,.95)
-	if (_target-previous)*(_target-face)<=0:
-		face = _target
-		face_velocity = 0
-	if face<=.05 or face>=.95: face_velocity = 0
-	_dash_left = maxf(0,_dash_left-STEP)
+		_u = move_toward(_u,0.0,p[6]*2*STEP)   # 예고 중엔 힘을 빼고 미끄러짐
+	else:
+		_update_pattern()
+		if _pattern == "":
+			_boost = 1.0
+			_next -= STEP
+			if _next <= 0: _choose_input()
+		# 벽 가까이에서 벽 쪽으로 밀고 있으면 반대로 (튕겨 나오듯)
+		if (face<.14 and _u_goal<0) or (face>.86 and _u_goal>0):
+			_u_goal = -_u_goal*rng.range_f(.7,1.0) if absf(_u_goal)>.2 else -signf(face-.5)*.8
+		_u = move_toward(_u,_u_goal,p[6]*_boost*STEP)
+	var acceleration: float = _u*p[1]*_boost - p[2]*face_velocity
+	var speed_cap := minf(MAX_FACE_SPEED,p[0]*(1.0+(_boost-1.0)*.6))
+	face_velocity = clampf(face_velocity+acceleration*STEP,-speed_cap,speed_cap)
+	face += face_velocity*STEP
+	if face<.05 or face>.95:
+		face = clampf(face,.05,.95)
+		face_velocity *= -.35
+		_u_goal = -signf(face-.5)*.8

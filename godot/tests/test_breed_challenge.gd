@@ -171,3 +171,22 @@ func test_shop_attempt_fee_failure_half_retry_and_no_double_charge() -> void:
 	var result := g.do_breed(own["id"],target["id"])
 	check(result.has("kitten"),"paid success breeds")
 	check_eq(g.coins,balance+result.get("reward",0),"success does not charge again")
+
+
+func test_target_keeps_moving_and_rare_grades_use_their_patterns() -> void:
+	for other in 5:
+		var seen := {}
+		for seed_value in 6:
+			var sim := BreedChallengeSim.new(0,other,"motion-%d-%d"%[other,seed_value])
+			var still := 0.0
+			var longest := 0.0
+			for tick in 1500:
+				sim.advance(1.0/60,sim.bar<sim.face)
+				if sim.state == BreedChallengeSim.State.READY: continue
+				if sim.state != BreedChallengeSim.State.PLAYING: break
+				if sim._pattern != "": seen[sim._pattern] = true
+				still = still+1.0/60 if absf(sim.face_velocity)<.01 else 0.0
+				longest = maxf(longest,still)
+			check(longest<.25,"grade %d target never stands still (longest %.2fs)"%[other,longest])
+		for kind in BreedChallengeSim.PATTERNS[other]:
+			check(seen.has(kind),"grade %d uses its %s pattern"%[other,kind])
