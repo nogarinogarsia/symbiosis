@@ -11,6 +11,8 @@ var title: Control
 var draft_owned: Array = []
 var capture_state := ""
 var web_review := ""
+var editing := false          # 맵 편집 모드 (?edit=1 · --edit): 마을만 띄우고 MapEditor가 입력을 맡음. 저장은 메모리 저장소만
+var editor: MapEditor
 
 
 func _ready() -> void:
@@ -37,8 +39,9 @@ func _ready() -> void:
 	# Exhibition timing and village theme are independent settings.
 	Params.MAP_THEME = "christmas" if "--christmas" in OS.get_cmdline_user_args() else "normal"
 	if OS.has_feature("web") and str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('theme') || ''",true)) == "christmas": Params.MAP_THEME = "christmas"
+	editing = MapEditor.is_requested()
 	var capture := OS.get_environment("NYANG_CAPTURE") != "" or OS.get_environment("NYANG_BENCH") != "" or web_review != ""
-	g = GameState.new(GameState.MemoryStorage.new() if capture else null)   # 화면 캡처 실행은 실제 저장을 건드리지 않음
+	g = GameState.new(GameState.MemoryStorage.new() if capture or editing else null)   # 화면 캡처 실행은 실제 저장을 건드리지 않음
 	GameState.current = g
 	if g.load_game():
 		_start()
@@ -51,6 +54,13 @@ func _ready() -> void:
 
 func _start() -> void:
 	g.tick()
+	var draft := ""
+	if editing:
+		draft = MapEditor.load_draft()
+		if draft != "":
+			var raw = JSON.parse_string(draft)
+			if raw is Dictionary: MapLayout.set_layout(raw)
+			else: draft = ""
 	if not OS.has_feature("web") or str(JavaScriptBridge.eval("location.hostname",true)) in ["localhost","127.0.0.1","[::1]"]:
 		g.coins = 9999
 	g.save()
@@ -58,6 +68,10 @@ func _start() -> void:
 	audio.world = world
 	add_child(world)
 	await get_tree().process_frame
+	if editing:
+		editor = MapEditor.new().setup(self, world, layer, draft != "")
+		add_child(editor)
+		return
 	ui = GameUI.new()
 	ui.setup(g, world, audio, dev)
 	layer.add_child(ui)
