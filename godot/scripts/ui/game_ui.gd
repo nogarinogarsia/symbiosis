@@ -231,6 +231,7 @@ func _ready() -> void:
 			journey_label.text = "%s(으)로 이동 중" % _place_short(id) if id != null else " "
 			_layout_bars(),
 		"on_cat": _on_world_cat,
+		"on_cat_hold": _cat_hold_fx,
 		"on_arrive": func(_id):
 			audio.play("arrive")
 			# 도착: 집사 머리 위로 금색 선이 크게 퍼지고 발자국이 톡
@@ -287,6 +288,21 @@ func _care_fx(id: String, action: String) -> void:
 		sp = get_viewport_rect().size / 2
 	var icon_name := "heart_pink"
 	FxBurst.spawn(fx_layer, sp, {"stars": 5, "spread": 34, "star_size": 13, "life": 0.95, "icon": UIKit.icon_tex(icon_name), "icon_size": 28, "rise": 34})
+
+
+## 고양이 들기 이펙트 (돌봄·클릭과 같은 스티커 스타일)
+## lift: 고양이 위로 하트가 톡 / carry: 들고 있는 동안 커서 주변에 작은 별이 반짝 / drop: 내려놓은 자리에 별이 퍼짐
+func _cat_hold_fx(phase: String, id: String) -> void:
+	var sp = world.cat_screen_pos(id, 1.5 if phase == "lift" else 0.6)
+	if sp == null: return
+	match phase:
+		"lift":
+			FxBurst.spawn(fx_layer, sp, {"stars": 5, "spread": 30, "star_size": 12, "life": 0.7, "icon": UIKit.icon_tex("heart_pink"), "icon_size": 24, "rise": 26})
+		"carry":
+			var at: Vector2 = get_viewport().get_mouse_position()
+			FxBurst.spawn(fx_layer, at + Vector2(randf_range(-14, 14), randf_range(-10, 6)), {"stars": 3, "spread": 18, "star_size": 9, "life": 0.45})
+		"drop":
+			FxBurst.spawn(fx_layer, sp, {"stars": 6, "spread": 32, "star_size": 12, "life": 0.6})
 
 
 func _apply_scale() -> void:
@@ -2685,6 +2701,7 @@ func _open_modal(items: Array, at_person := false) -> void:
 	world.enabled = false
 	pen_button.visible = false
 	_refresh_hud()
+	_update_location_menus()
 	_fit_modal()
 	await get_tree().process_frame
 	_fit_modal()
@@ -2708,6 +2725,7 @@ func _close_modal() -> void:
 	if not U["busy"]:
 		world.enabled = true
 	_refresh_hud()
+	_update_location_menus()
 
 
 ## 확인창: 제목 · 설명 · (경고) · [취소][확인]
@@ -3334,7 +3352,15 @@ func _handle_zone(id: String) -> void:
 
 
 func _open_place() -> void:
-	if world.activities and not world.activities.interaction.is_empty():
+	# 버튼에 보이던 행동만 실행: '사랑방 열기'를 눌렀는데 그 사이 바뀐 '의자 앉기'로 앉혀지던 문제
+	var shown: String = str(place_btn.get_meta("act", ""))
+	if shown == "interaction" and world.activities and not world.activities.interaction.is_empty():
+		world.activities.interact()
+		return
+	if shown != "" and shown != "interaction" and world.can_open(shown):
+		_goto_tab(shown)
+		return
+	if shown == "" and world.activities and not world.activities.interaction.is_empty():
 		world.activities.interact()
 		return
 	for t in ["board", "breed", "shop", "dex", "npc"]:
@@ -3378,6 +3404,14 @@ func _open_panel(tab: String) -> void:
 	render()
 
 
+## 내 고양이 창·팝업이 떠 있는 동안에는 맵 클릭(이동·고양이 선택·들기)을 막음
+## 장소에 다가가면 열리는 창(이웃 방문·상점·교배·도감)은 WASD처럼 클릭 이동도 그대로 됨
+const PLACE_TABS := ["npc", "shop", "breed", "dex"]
+func blocks_world_pointer() -> bool:
+	if modal.visible: return true
+	return bool(U["open"]) and not (U["tab"] in PLACE_TABS)
+
+
 func _close_panel() -> void:
 	audio.play("close")
 	U["open"] = false
@@ -3405,6 +3439,7 @@ func _update_location_menus() -> void:
 	place_btn.disabled = false
 	if world.activities and not world.activities.interaction.is_empty() and not U["open"] and U["care"] == null and not modal.visible:
 		place_btn.text = world.activities.interaction["action"]
+		place_btn.set_meta("act", "interaction")
 		place_btn.icon = null
 		place_btn.visible = true
 		call_deferred("_on_resize")
@@ -3414,7 +3449,9 @@ func _update_location_menus() -> void:
 		if world.can_open(t):
 			here = t
 			break
-	place_btn.visible = here != "" and not (U["open"] and U["tab"] == here) and watching_id == null and not (narrow and (U["open"] or U["care"] != null))
+	# 창(내 고양이 등)·확인창·돌봄 카드가 열려 있으면 장소 안내(E)를 숨김: 창 뒤에서 사랑방·의자가 눌리지 않게
+	place_btn.visible = here != "" and not U["open"] and U["care"] == null and not modal.visible and watching_id == null
+	place_btn.set_meta("act", here)
 	if here != "":
 		var parts := UIKit.split_icon(PLACE_BTN[here])
 		var nm: String = parts[1] if here != "npc" else _place_short("npc:" + str(U["npc"] if U["npc"] != null else g.npcs[0]["id"]))

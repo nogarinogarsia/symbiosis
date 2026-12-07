@@ -306,6 +306,37 @@ func test_grandma_tea_front_reaches_neighbor_houses() -> void:
 			check(not path.is_empty(), "할머니 다과상 앞에서 이웃집까지 길이 막히지 않음")
 
 
+func test_walking_cats_pass_through_each_other_but_not_pen_cats() -> void:
+	var world := WorldView.new()
+	var a := WorldActivities.new()
+	a.world = world
+	var h1 := Node3D.new()
+	var h2 := Node3D.new()
+	world.cat_objs["one"] = {"id":"one","holder":h1}
+	world.cat_objs["two"] = {"id":"two","holder":h2}
+	a.followers.assign(["one","two"])
+	check(a._walker_body_clear(Vector2(.2,0),"one"),"산책 고양이끼리는 통과")
+	a.followers.assign(["one"])
+	check(not a._walker_body_clear(Vector2(.2,0),"one"),"우리 안 고양이와는 부딪힘")
+	h1.free(); h2.free(); a.free(); world.free()
+
+
+func test_plaza_bench_back_path_is_walkable() -> void:
+	var obstacles := []
+	for prop in MapLayout.current()["props"]:
+		var box = Props.collider(prop)
+		if box != null: obstacles.append(box)
+	var bounds := {"minX": -40.0, "maxX": 40.0, "minZ": -34.0, "maxZ": 27.0}
+	var behind := Vector2(-4.3, 10.3)
+	check(Navigation.segment_clear(behind, behind, obstacles), "광장 벤치 뒤 통로가 비어 있음")
+	check(not Navigation.find_path(behind, Vector2(2.0, 9.0), obstacles, bounds).is_empty(), "벤치 뒤에서 광장으로 나갈 수 있음")
+	# 벤치와 비스듬한 돌담 사이 틈: 돌린 AABB가 아니라 자기 방향 직사각형으로 막아서 지나갈 수 있음
+	var gap := Vector2(-5.5, 9.6)
+	check(Navigation.segment_clear(gap, gap, obstacles, 0.4), "벤치와 돌담 사이 틈이 비어 있음")
+	check(not Navigation.find_path(gap, behind, obstacles, bounds).is_empty(), "틈에서 벤치 뒤로 이어짐")
+	check(not Navigation.segment_clear(Vector2(-3.8, 8.0), Vector2(-3.8, 8.0), obstacles, 0.4), "벤치 자리는 여전히 막힘")
+
+
 func test_map_house_names_and_explicit_bench_prompt() -> void:
 	var map := VillageMapView.new()
 	map.npcs = [{"id":"n1","name":"지우"}]

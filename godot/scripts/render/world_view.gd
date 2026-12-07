@@ -2,7 +2,7 @@ class_name WorldView
 extends Node3D
 ## 웹 world.js: 맵 배치 데이터(assets/web/map-layout.json)대로 계단식 지형·흙길·광장·배경 에셋을 놓고,
 ## 우리집·이웃 마당 + 사랑방·사랑방·도서관을 만든다. 플레이어가 걸어 다니며 다가가면 메뉴가 열림.
-## hooks: on_pen_anchor(dict), on_zone(id, clicked), on_location(zones), on_journey(id), on_cat(id), on_focus(id), on_clean(id)
+## hooks: on_pen_anchor(dict), on_zone(id, clicked), on_location(zones), on_journey(id), on_cat(id), on_focus(id), on_clean(id), on_cat_hold(phase lift|carry|drop, id)
 
 const CAT_SCALE := 0.7
 ## 집사 이동 속도(게임 단위/초). 예전 6.2 → Blender 캐릭터 걷기 동작과 어울리게 줄임
@@ -76,6 +76,15 @@ var pen_house_ry := {}
 var road_mats := {}
 var _hgrid := PackedFloat32Array()   # 바닥 격자(0.5칸) 꼭짓점 높이: 341×261
 var _down = null
+## 고양이 꾹 눌러 들기: 누른 고양이 id, 누른 시각(초), 들고 있는 고양이 id, 들기 전 자리
+## 고양이를 누른 채 이만큼(px) 끌면 바로 들어 올림 (그 전에 떼면 클릭 → 돌봄 UI)
+const DRAG_START_PX := 6.0
+const HOLD_FX_EVERY := 0.2
+var _press_cat := ""
+var _hold_fx_t := 0.0
+var held_cat := ""
+var _held_from := Vector3.ZERO
+var _pointer_at := Vector2.ZERO
 ## 애니메이션 갱신 줄이기(최적화): 화면 밖 캐릭터는 뼈대를 갱신하지 않고, 화면 안 캐릭터는
 ## 화면 주사율(60Hz) 이상으로만 갱신. 따라가며 보는 고양이·집사는 매 프레임
 const ANIM_TARGET_HZ := 60.0
@@ -1108,6 +1117,13 @@ func setup_npcs(npcs: Array) -> void:
 		_near(_ring(ax, az, 0.9, 1.2, 24, 0xffffff, 0.8), pid, NEAR_RING)
 
 
+## 이웃이 a→b로 걸어가도 되는지: 맵 안이고, 울타리·집·소품에 막히지 않음 (HumanModel 걸어다니기)
+func npc_path_clear(a: Vector2, b: Vector2) -> bool:
+	if b.x < BOUNDS["minX"] or b.x > BOUNDS["maxX"] or b.y < BOUNDS["minZ"] or b.y > BOUNDS["maxZ"]:
+		return false
+	return Navigation.segment_clear(a, b, colliders, 0.4)
+
+
 ## 이웃 인사: 이웃 고양이 목록을 열 때 집사 쪽을 보고 손 흔들기 (새 NPC 모델만)
 func greet_npc(id) -> void:
 	for av in npc_avatars:
@@ -1183,14 +1199,30 @@ func handle_pointer(event: InputEvent) -> void:
 		if event.pressed:
 			_down = event.position
 			_last_x = event.position.x
+			_pointer_at = event.position
+			_press_cat = pen_cat_at(event.position) if enabled else ""
 		else:
 			var start = _down
 			_down = null
+			_press_cat = ""
+			if held_cat != "":
+				drop_held_cat()
+				return
 			if start == null or start.distance_to(event.position) > 6:
 				return
 			if not enabled:
 				return
 			pick(event.position)
+	elif event is InputEventMouseMotion and held_cat != "":
+		_pointer_at = event.position
+		_drag_held_cat(event.position)
+	elif event is InputEventMouseMotion and _down != null and _press_cat != "":
+		_pointer_at = event.position
+		# 고양이를 누른 채 끌기 시작하면 바로 들어 올림
+		if _down.distance_to(event.position) > DRAG_START_PX:
+			var id := _press_cat
+			_press_cat = ""
+			_start_hold(id)
 	elif event is InputEventMouseMotion and _down != null and follow_cat_id != null:
 		orbit += (event.position.x - _last_x) * .012
 		_last_x = event.position.x
@@ -1198,6 +1230,87 @@ func handle_pointer(event: InputEvent) -> void:
 
 func release_pointer() -> void:
 	_down = null
+	_press_cat = ""
+	if held_cat != "": drop_held_cat()
+
+
+## 화면 좌표 아래에 있는 우리 집 울타리 안 고양이 (산책·귀가 중인 고양이는 제외)
+func pen_cat_at(screen: Vector2) -> String:
+	var origin := camera.project_ray_origin(screen)
+	var dir := camera.project_ray_normal(screen)
+	var best_t := INF
+	var best := ""
+	for o in cat_objs.values():
+		if o["pen"] != "mine": continue
+		if activities and (activities.followers.has(o["id"]) or activities.returning.has(o["id"])): continue
+		for mi in o["holder"].find_children("*", "MeshInstance3D", true, false):
+			var aabb: AABB = mi.global_transform * mi.get_aabb()
+			var hit = aabb.intersects_ray(origin, dir)
+			if hit != null and (hit - origin).length() < best_t:
+				best_t = (hit - origin).length()
+				best = o["id"]
+	return best
+
+
+func _start_hold(id: String) -> void:
+	var o = cat_objs.get(id)
+	if o == null: return
+	held_cat = id
+	_held_from = o["holder"].position
+	o["moving"] = false
+	o["route"] = null
+	o["partnerId"] = null
+	o["shelterId"] = null
+	o["activity"] = "idle"
+	o["holder"].position.y = _held_from.y + 0.45
+	_hook("on_sound", ["pet"])
+	_hold_fx_t = 0.0
+	_drag_held_cat(_pointer_at)
+	_hook("on_cat_hold", ["lift", id])
+
+
+## 들고 있는 고양이를 손가락 아래 바닥(울타리 안)으로 옮김
+func _drag_held_cat(screen: Vector2) -> void:
+	var o = cat_objs.get(held_cat)
+	if o == null:
+		held_cat = ""
+		return
+	var pen: Dictionary = pens[o["pen"]]
+	var floor_y: float = pen.get("baseY", 0.0)
+	# 우리 바닥은 지형 위에 올라가 있어서, 들기 전 고양이가 서 있던 높이의 평면에 손가락을 투영
+	var hit = Plane(Vector3.UP, _held_from.y).intersects_ray(camera.project_ray_origin(screen), camera.project_ray_normal(screen))
+	if hit == null: return
+	var p := Vector2(clampf(hit.x, pen["minX"], pen["maxX"]), clampf(hit.z, pen["minZ"], pen["maxZ"]))
+	var y := floor_y + _surface_y(pen, p.x, p.y) + 0.45
+	o["holder"].position = Vector3(p.x, y, p.y)
+
+
+## 내려놓기: 집·물건과 겹치면 가까운 빈 자리로, 그것도 없으면 원래 자리로
+func drop_held_cat() -> void:
+	var o = cat_objs.get(held_cat)
+	held_cat = ""
+	if o == null: return
+	var pen: Dictionary = pens[o["pen"]]
+	var h: Node3D = o["holder"]
+	var p := Vector2(h.position.x, h.position.z)
+	var obs: Array = pen.get("catObstacles", [])
+	var ok := func(q: Vector2) -> bool:
+		return q.x >= pen["minX"] and q.x <= pen["maxX"] and q.y >= pen["minZ"] and q.y <= pen["maxZ"] 			and (obs.is_empty() or Navigation.segment_clear(q, q, obs, 0.42)) and cat_body_clear(q, o["id"])
+	var spot = p if ok.call(p) else null
+	var r := 0.4
+	while spot == null and r <= 2.0:
+		for k in 12:
+			var q := p + Vector2.from_angle(TAU * k / 12.0) * r
+			if ok.call(q):
+				spot = q
+				break
+		r += 0.4
+	if spot == null: spot = Vector2(_held_from.x, _held_from.z)
+	h.position = Vector3(spot.x, pen.get("baseY", 0.0) + _surface_y(pen, spot.x, spot.y), spot.y)
+	o["moving"] = false
+	o["wait"] = 1.5
+	_hook("on_sound", ["store"])
+	_hook("on_cat_hold", ["drop", o["id"]])
 
 
 func pick(screen: Vector2) -> void:
@@ -1454,10 +1567,15 @@ func sync(desired: Array) -> void:
 	var want := {}
 	for d in desired:
 		want[d["cat"]["id"]] = d
+	# 같은 우리에서 모습만 바뀌는 고양이(아기 → 성묘)는 서 있던 자리·방향을 그대로 이어받음
+	# (산책 중 성장한 고양이가 우리 안으로 순간 이동해 집으로 돌아간 것처럼 보이던 문제)
+	var kept := {}
 	for id in cat_objs.keys():
 		var o: Dictionary = cat_objs[id]
 		var d = want.get(id)
 		if d == null or d["pen"] != o["pen"] or o["key"] != key_of(d["cat"]):
+			if d != null and d["pen"] == o["pen"]:
+				kept[id] = {"position": o["holder"].position, "rotation": o["holder"].rotation.y}
 			o["holder"].queue_free()
 			cat_objs.erase(id)
 	for d in desired:
@@ -1475,6 +1593,9 @@ func sync(desired: Array) -> void:
 			p = Vector2(lerpf(pen["minX"], pen["maxX"], randf()), lerpf(pen["minZ"], pen["maxZ"], randf()))
 		holder.position = Vector3(p.x, pen.get("baseY", 0.0) + _surface_y(pen, p.x, p.y), p.y)
 		holder.rotation.y = randf() * 6.28
+		if kept.has(d["cat"]["id"]):
+			holder.position = kept[d["cat"]["id"]]["position"]
+			holder.rotation.y = kept[d["cat"]["id"]]["rotation"]
 		holder.set_meta("catId", d["cat"]["id"])
 		add_child(holder)
 		var behavior := Behavior.of(d["cat"].get("personality"))
@@ -1578,7 +1699,7 @@ func _process(delta: float) -> void:
 	_update_shop_cats(dt, t)
 	for av in npc_avatars:
 		if av.has_meta("npcModel"):
-			av.get_meta("human").update(dt, false, _should_animate(av.position + Vector3(0, 1.2, 0), 1.6, av.get_instance_id()))
+			av.get_meta("human").update(dt, false, _should_animate(av.position + Vector3(0, 1.2, 0), 1.6, av.get_instance_id()), self)
 			continue
 		av.get_meta("inner").position.y = sin(t * 2 + av.position.x) * (0.01 if av.has_meta("human") else 0.03)
 		av.get_meta("head").rotation.z = sin(t * 1.3 + av.position.x) * 0.06
@@ -1737,6 +1858,13 @@ func _update_cats(dt: float, t: float) -> void:
 	var salt := 0
 	for o in cat_objs.values():
 		if activities and (activities.followers.has(o["id"]) or activities.returning.has(o["id"])): continue
+		if o["id"] == held_cat:
+			o["root"].tick(t, "held", false, dt)
+			_hold_fx_t += dt
+			if _hold_fx_t >= HOLD_FX_EVERY:
+				_hold_fx_t = 0.0
+				_hook("on_cat_hold", ["carry", o["id"]])
+			continue
 		var pen: Dictionary = pens[o["pen"]]
 		var h: Node3D = o["holder"]
 		var root: CatModel = o["root"]

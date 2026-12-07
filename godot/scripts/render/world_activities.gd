@@ -15,6 +15,14 @@ var seat_cooldown := 0.0
 var pending_seat := {}
 var tea_seat: Node3D
 var tea_approaching := false
+## 할머니 의자에서 막 일어났으면, 한 번 멀어질 때까지 의자 안내를 다시 띄우지 않음 (일어나자마자 다시 앉혀지던 문제)
+var tea_rest := false
+## 할머니 의자에 앉았을 때 고양이들이 기다릴 빈 자리 (앉을 때 한 번 계산)
+var wait_spots: Array[Vector3] = []
+## 산책 고양이가 막혀 있던 시간(초). 오래 막히거나 너무 멀어지면 집사 뒤로 순간 이동
+var stuck := {}
+const CATCH_UP_DISTANCE := 9.0
+const STUCK_SECONDS := 2.0
 
 func pick_tea_chair(origin: Vector3, direction: Vector3) -> bool:
 	if tea_seat == null or seated or seat_cooldown>0: return false
@@ -77,7 +85,22 @@ func toggle_follow(id: String) -> bool:
 	followers.append(id)
 	returning.erase(id)
 	if trail.is_empty(): trail.append(world.player.position)
+	# 우리 안에서 걸어 나오느라 늦지 않게 바로 집사 뒤에 나타남
+	_place_behind_player(id, followers.size()-1)
 	return true
+
+
+## 집사 뒤 (i번째 자리) 가까운 빈 땅에 고양이를 놓음
+func _place_behind_player(id: String, i: int) -> void:
+	if not world.cat_objs.has(id): return
+	var holder: Node3D = world.cat_objs[id]["holder"]
+	var behind := world.player.position-Vector3(sin(world.player.rotation.y),0,cos(world.player.rotation.y))*(1.0+i*.8)
+	var free = Navigation.free_point(Vector2(behind.x,behind.z),world.colliders,WorldView.BOUNDS)
+	if free == null: return
+	holder.position = Vector3(free.x,world.T(free.x,free.y),free.y)
+	holder.rotation.y = world.player.rotation.y
+	routes.erase(id)
+	stuck.erase(id)
 
 func interact() -> bool:
 	if seated:
@@ -103,7 +126,9 @@ func _scan_action() -> void:
 				next = {"action":"의자 앉기","kind":"bench","bench":bench,"slot":0 if local.x<0 else 1}
 		if tea_seat != null and not tea_approaching:
 			var front := tea_seat.to_global(Vector3(0,0,-.2))
-			if Vector2(front.x,front.z).distance_to(world.player_xz())<4.0:
+			var tea_distance := Vector2(front.x,front.z).distance_to(world.player_xz())
+			if tea_rest and tea_distance > 4.5: tea_rest = false
+			if tea_distance<4.0 and not tea_rest:
 				next = {"action":"의자 앉기","kind":"bench","bench":tea_seat,"slot":0}
 	if next == interaction: return
 	interaction = next
@@ -127,6 +152,7 @@ func _sit_on(bench: Node3D, slot: int) -> void:
 	world.stick = Vector2.ZERO
 	world.player.position = seat_position(seat_slot)
 	world.player.rotation.y = bench.global_rotation.y
+	wait_spots = _find_wait_spots(maxi(1, followers.size())) if bench == tea_seat else []
 	update_seated(0)
 	_scan_action()
 
@@ -145,6 +171,7 @@ func stand_up() -> void:
 	var free = Navigation.free_point(Vector2(exit_point.x,exit_point.z),world.colliders,WorldView.BOUNDS)
 	if free != null: world.player.position = Vector3(free.x,world.T(free.x,free.y),free.y)
 	if world.player is HumanModel: world.player.leave_seat()
+	if seated == tea_seat: tea_rest = true
 	seated = null
 	seat_cooldown = 1.0
 	trail.clear()
@@ -180,16 +207,58 @@ func update(dt: float,time: float) -> void:
 			object["root"].tick(time,"hide",false,dt)
 			continue
 		var goal := _trail_point((i+1)*1.4)
-		if seated: goal = seated.to_global(Vector3(0,0,1.4+i*.7))
+		if seated: goal = _seated_wait_point(i)
+		else: goal += _spread_from_walkers(id,object["holder"].position)
+		var before: Vector3 = object["holder"].position
 		_move_cat(id,goal,dt,time)
+		# 나무·풀에 걸려 낙오하거나 너무 멀어지면 집사 뒤로 순간 이동
+		var far: bool = before.distance_to(world.player.position) > CATCH_UP_DISTANCE
+		var blocked: bool = before.distance_to(goal) > 2.0 and object["holder"].position.distance_to(before) < dt*.2
+		stuck[id] = float(stuck.get(id,0.0))+dt if blocked else 0.0
+		if not seated and (far or float(stuck[id]) > STUCK_SECONDS): _place_behind_player(id,i)
+	var back := 0
 	for id in returning.keys():
 		if not world.cat_objs.has(id): returning.erase(id); continue
 		var gate: Vector2 = world.pens["mine"]["gate"]
-		var goal := Vector3(gate.x,world.T(gate.x,gate.y-1.8),gate.y-1.8)
-		_move_cat(id,goal,dt,time)
-		if world.cat_objs[id]["holder"].position.distance_to(goal)<.6:
+		# 고양이마다 문 안쪽 도착 자리를 다르게 (문 앞 교통 정체 방지)
+		var lane := float(back % 5 - 2) * .8
+		var row := 1.8 + float(back / 5) * .8
+		back += 1
+		var goal := Vector3(gate.x+lane,world.T(gate.x+lane,gate.y-row),gate.y-row)
+		var holder: Node3D = world.cat_objs[id]["holder"]
+		# 문 가까이 왔으면 기다리지 않고 바로 우리 안 자리로
+		if Vector2(holder.position.x,holder.position.z).distance_to(gate) < 2.2:
+			holder.position = goal
+		else:
+			_move_cat(id,goal,dt,time)
+		if holder.position.distance_to(goal)<.6:
 			world.cat_objs[id]["root"].walk_speed_scale = 1.0
 			returning.erase(id)
+			stuck.erase(id)
+
+## 앉아 있는 동안 따라온 고양이가 기다릴 자리. 할머니 의자는 앞쪽이 -z라서 의자 앞 양옆에 줄 세움
+## (예전엔 의자 뒤(+z)로 보내서 사랑방을 돌아 나무 사이에 숨었음). 막힌 자리면 가까운 빈 곳으로
+func _seated_wait_point(i: int) -> Vector3:
+	if seated == tea_seat and i < wait_spots.size(): return wait_spots[i]
+	return seated.to_global(Vector3(0,0,1.4+i*.7))
+
+
+## 의자 둘레에서 가까운 빈 땅부터, 서로 떨어진 자리를 고름 (의자 앞은 다과상이라 막혀 있음)
+func _find_wait_spots(count: int) -> Array[Vector3]:
+	var spots: Array[Vector3] = []
+	var center := Vector2(seated.global_position.x, seated.global_position.z)
+	for r in [1.2, 1.6, 2.0, 2.5, 3.0]:
+		for k in 16:
+			if spots.size() >= count: return spots
+			var q: Vector2 = center + Vector2.from_angle(TAU * k / 16.0) * r
+			if q.x < WorldView.BOUNDS["minX"] or q.x > WorldView.BOUNDS["maxX"] or q.y < WorldView.BOUNDS["minZ"] or q.y > WorldView.BOUNDS["maxZ"]: continue
+			if not Navigation.segment_clear(q, q, world.colliders, .42): continue
+			var spaced := true
+			for o in spots:
+				if Vector2(o.x, o.z).distance_to(q) < .8: spaced = false
+			if spaced: spots.append(Vector3(q.x, world.T(q.x, q.y), q.y))
+	return spots
+
 
 func _trail_point(distance: float) -> Vector3:
 	for i in range(1,trail.size()):
@@ -223,13 +292,32 @@ func _move_cat(id: String,goal: Vector3,dt: float,time: float) -> void:
 	if moving:
 		var pace := WorldView.PLAYER_SPEED+clampf(direction.length()-.5,0,2.0)*.5
 		var point := start.move_toward(end,dt*pace)
-		if Navigation.segment_clear(start,point,world.colliders,.3) and world.cat_body_clear(point,id):
+		if Navigation.segment_clear(start,point,world.colliders,.3) and _walker_body_clear(point,id):
 			holder.position = Vector3(point.x,world.T(point.x,point.y),point.y)
 			holder.rotation.y = lerp_angle(holder.rotation.y,atan2(direction.x,direction.y),minf(1,dt*10))
 	var actual_speed := Vector2(holder.position.x,holder.position.z).distance_to(start)/maxf(dt,.001)
 	moving = actual_speed>.05
 	object["root"].walk_speed_scale = clampf(actual_speed/WorldView.PLAYER_SPEED*1.8,1.0,2.4) if moving else 1.0
 	object["root"].tick(time,"idle",moving,dt)
+
+## 다른 산책 고양이와 겹쳐 있으면 살짝 옆으로 비킬 만큼의 목표 보정
+func _spread_from_walkers(id: String, at: Vector3) -> Vector3:
+	var push := Vector3.ZERO
+	for other_id in followers:
+		if other_id == id or not world.cat_objs.has(other_id): continue
+		var d: Vector3 = at-world.cat_objs[other_id]["holder"].position
+		d.y = 0
+		if d.length() < .6: push += (d.normalized() if d.length() > .01 else Vector3.RIGHT)*(.6-d.length())
+	return push
+
+## 산책·귀가 중인 고양이끼리는 서로 통과 (180도 돌 때 앞 고양이에 막혀 끌려가던 문제). 우리 안 고양이와만 부딪힘
+func _walker_body_clear(point: Vector2, id: String) -> bool:
+	for other in world.cat_objs.values():
+		var other_id: String = other["id"]
+		if other_id == id or followers.has(other_id) or returning.has(other_id): continue
+		var h: Node3D = other["holder"]
+		if point.distance_squared_to(Vector2(h.position.x,h.position.z)) < .68*.68: return false
+	return true
 
 func _open_seated_menu(chair: Node3D) -> void:
 	await get_tree().create_timer(.4).timeout

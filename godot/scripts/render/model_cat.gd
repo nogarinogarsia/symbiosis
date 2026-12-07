@@ -160,14 +160,17 @@ func react(action: String) -> void:
 func tick(t: float, activity := "idle", moving := false, dt := 1.0 / 60.0, animate := true) -> void:
 	var elapsed: float = (Time.get_ticks_msec() - reaction["start"]) / 1000.0 if reaction != null else 99.0
 	_set_face("smile" if elapsed < maxf(_happy_len,1.0) else ("closed" if activity in ["nap","shelter","hide"] else "open"))
-	if elapsed >= _happy_len:
+	if activity == "held":
+		# 들려 있을 때: 항상 같은 동작. 통통 걷기를 빠르게 돌려 허공에서 버둥버둥
+		_play("bouncy_walk", 2.4)
+	elif elapsed >= _happy_len:
 		if moving:
 			_play("walk", (0.6 + behavior["speed"] * 0.25)*walk_speed_scale)
 		else:
 			_play(ACTIVITY_CLIP.get(activity, "idle"))
 	# 월드가 걸을 때 몸을 흔드는데, 모델 동작에 이미 들어 있으므로 되돌림
 	position.y = 0
-	rotation.z = 0
+	rotation.z = sin(t * 13.0) * 0.12 if activity == "held" else 0.0
 	if anim == null:
 		return
 	_pending_dt += minf(0.1, dt)

@@ -58,10 +58,16 @@ const FIGMA_POSTERS: Array[Texture2D] = [preload("res://assets/ui/board/figma-po
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color(.16,.19,.12,.55))
 
+## 다시 그린 목록의 스크롤을 이전 위치로 (투표할 때마다 맨 위로 돌아가던 문제)
+## 내용 높이가 프레임마다 늘어나는 동안 잘려서 0이 되지 않게 몇 프레임 동안 계속 맞춤
 func _restore_board_scroll(key: String,revision: int) -> void:
-	for frame in 4: await get_tree().process_frame
+	var target: int = scroll_memory.get(key,0)
+	for frame in 6:
+		if revision != scroll_revision: return
+		for scroll in find_children("*","ScrollContainer",true,false):
+			if not scroll.is_queued_for_deletion(): scroll.scroll_vertical = target
+		await get_tree().process_frame
 	if revision != scroll_revision: return
-	for scroll in find_children("*","ScrollContainer",true,false): scroll.scroll_vertical = scroll_memory.get(key,0)
 	scroll_restoring = false
 
 
@@ -100,6 +106,8 @@ func _render() -> void:
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(label)
 	top.add_child(UIKit.icon_button("close",func(): closed.emit(),40,UIKit.CREAM,UIKit.INK))
+	# 아래에 깔리는 게시판·포스터가 X 버튼 아래쪽을 덮어 클릭이 안 되던 문제: 위쪽 줄을 항상 맨 앞에
+	top.call_deferred("move_to_front")
 	var current_leader := VillageBallot.leader(game.village_ballot)
 	if not current_leader.is_empty():
 		var next_id: String = current_leader["catId"]
@@ -490,10 +498,15 @@ func _cat_card(id: String,_posting: bool,_votes: int) -> Control:
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.custom_minimum_size = Vector2(0,78)
-	var name_label := UIKit.label(cat["name"],12,UIKit.INK,true,false)
-	name_label.clip_text = true
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_label.tooltip_text = cat["name"]
+	# 이름: 가운데 정렬된 알약 (이름 길이에 맞게 늘어남, 게시하기 버튼과 같은 크림색)
+	var cat_name: String = cat["name"]
+	var name_label := UIKit.label(cat_name if cat_name.length() <= 10 else cat_name.left(9) + "…",12,UIKit.INK,true,false)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var name_pill := PanelContainer.new()
+	name_pill.add_theme_stylebox_override("panel",UIKit.sb("#fff0d0",99,1,"#ddc59b",Vector4(14,3,14,3)))
+	name_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	name_pill.tooltip_text = cat_name
+	name_pill.add_child(name_label)
 	var action := UIKit.button("게시하기",func():
 		var ok := VillageBallot.post(game.village_ballot,id,game.mine)
 		if ok:
@@ -502,7 +515,7 @@ func _cat_card(id: String,_posting: bool,_votes: int) -> Control:
 			picking = false
 			_render(),"pale",true)
 	action.custom_minimum_size.y = 44
-	var content: Array = [portrait,name_label]
+	var content: Array = [portrait,name_pill]
 	content.append(action)
 	var card := PanelContainer.new()
 	card.set_meta("ballot_cat_id",id)

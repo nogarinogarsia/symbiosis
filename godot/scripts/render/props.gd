@@ -134,6 +134,9 @@ static func oriented_collider(item: Dictionary) -> Array:
 	return box
 
 
+## 자기 방향 직사각형으로 막는 길쭉한 소품
+const ORIENTED := ["wood_slat_bench", "stone_wall_straight", "stone_retaining_wall"]
+
 static func collider(item: Dictionary, force_solid := false):
 	var e := entry(item["asset"])
 	if e.is_empty() or (e.get("collider") == "none" and not force_solid):
@@ -175,4 +178,11 @@ static func collider(item: Dictionary, force_solid := false):
 		var radius := Vector2(mx[0]-mn[0],mx[2]-mn[2])*s*.43
 		var local := [center.x-radius.x,center.x+radius.x,center.y-radius.y,center.y+radius.y]
 		return [x+x0,x+x1,z+z0,z+z1,Vector2(x,z),ry,local,"ellipse"]
+	if item["asset"] in ORIENTED and not force_solid and absf(sin(ry * 2.0)) > 0.05:
+		# 비스듬히 놓인 벤치·돌담: 돌린 AABB는 실제보다 훨씬 넓어서 옆 통로까지 막음 → 자기 방향 직사각형으로 막음
+		var cx: float = (mn[0] + mx[0]) * .5 * s
+		var cz: float = (mn[2] + mx[2]) * .5 * s
+		var hx: float = (mx[0] - mn[0]) * .5 * s * k
+		var hz: float = (mx[2] - mn[2]) * .5 * s * k
+		return [x + x0, x + x1, z + z0, z + z1, Vector2(x, z), ry, [cx - hx, cx + hx, cz - hz, cz + hz], "box"]
 	return [x + x0, x + x1, z + z0, z + z1]

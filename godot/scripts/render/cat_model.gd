@@ -164,6 +164,11 @@ static func _lerp(a: float, b: float, t: float) -> float:
 ## animate=false: 화면 밖 등으로 이번 프레임 뼈대 갱신을 건너뜀 (모델 고양이만 사용, 시간은 모아 두었다가 다음 갱신에 반영)
 func tick(t: float, activity := "idle", moving := false, dt := 1.0 / 60.0, _animate := true) -> void:
 	var s := t + t0
+	var held := activity == "held"
+	if held:
+		# 들려 있을 때: 다리를 빠르게 휘저으며 버둥버둥 (모델 고양이와 같은 동작)
+		moving = true
+		walk_phase += minf(.05, dt) * 14.0
 	var blend := 1.0 - exp(-minf(.05, dt) * 9.0)
 	walk_blend = _lerp(walk_blend, 1.0 if moving else 0.0, blend)
 	if moving:
@@ -233,7 +238,10 @@ func tick(t: float, activity := "idle", moving := false, dt := 1.0 / 60.0, _anim
 			"alert":
 				head.rotation.y = sin(s * 2) * .35
 				tail_group.rotation.y = sin(s * 7) * .3
-	if active:
+	if held:
+		pose["z"] = sin(s * 13.0) * .12
+		head.rotation.z = sin(s * 9.0) * .15
+	elif active:
 		match reaction["action"]:
 			"yarn":
 				yarn.position = Vector3(sin(elapsed * 4) * .5, .2 + absf(sin(elapsed * 5)) * .1, 1.25)
