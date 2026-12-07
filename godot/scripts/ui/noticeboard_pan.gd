@@ -1,6 +1,9 @@
 class_name NoticeboardPan
 extends Control
 signal popular_pressed
+signal poster_pressed(texture: Texture2D)
+## 건의 05: 크게 볼 수 있는 포스터 [{rect, angle, texture}] (게시판 이미지 좌표, 그리는 순서대로)
+var posters: Array = []
 var surface: Control
 var image_scale := 1.0
 var pointer := -2
@@ -63,5 +66,20 @@ func _move(at: Vector2) -> void:
 func _end(id: int,at: Vector2) -> void:
 	if pointer != id: return
 	pointer = -2
-	if maxf(moved,at.distance_to(drag_start)) < 8 and POPULAR.has_point((at-surface.position)/image_scale):
+	if maxf(moved,at.distance_to(drag_start)) >= 8: return
+	var p := (at-surface.position)/image_scale
+	if POPULAR.has_point(p):
 		popular_pressed.emit()
+		return
+	var hit = poster_at(p)
+	if hit != null: poster_pressed.emit(hit)
+
+
+## 게시판 좌표 p 아래 포스터 (위에 그려진 것부터, 기울기까지 고려)
+func poster_at(p: Vector2):
+	for i in range(posters.size()-1,-1,-1):
+		var it: Dictionary = posters[i]
+		var r: Rect2 = it["rect"]
+		var local: Vector2 = (p-r.get_center()).rotated(-float(it["angle"]))
+		if absf(local.x) <= r.size.x/2 and absf(local.y) <= r.size.y/2: return it["texture"]
+	return null

@@ -439,6 +439,14 @@ static func _whole(total: float) -> int:
 	return int(floor(total + 2.220446049250313e-16 * maxf(1.0, total) * 4.0))
 
 
+## 지금 키우는 고양이 전체가 1시간에 버는 냥 (수입은 매 틱 자동 적립)
+func income_per_hour_total() -> float:
+	var total := 0.0
+	for c in my_cats():
+		total += CatEngine.income_per_hour(c)
+	return total
+
+
 func pending_income() -> int:
 	return _whole(_income_total(now()))
 

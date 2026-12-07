@@ -272,6 +272,17 @@ func test_noticeboard_drag_does_not_vote_and_passive_posters_do_nothing() -> voi
 	pan._begin(0,passive)
 	pan._end(0,passive)
 	check_eq(clicks.size(),1,"크리스마스 포스터는 안내 이미지로만 사용")
+	# 건의 05: 기울어진 포스터도 그 모양대로 눌러 크게 보기
+	var tex := PlaceholderTexture2D.new()
+	pan.posters.append({"rect":Rect2(1225,735,240,310),"angle":deg_to_rad(12.0),"texture":tex})
+	var opened := []
+	pan.poster_pressed.connect(func(t): opened.append(t))
+	var on_poster := surface.position+Rect2(1225,735,240,310).get_center()*.62
+	pan._begin(0,on_poster)
+	pan._end(0,on_poster)
+	check_eq(opened.size(),1,"포스터 탭 → 크게 보기")
+	check(pan.poster_at(Vector2(1225,735)) == null,"기울어진 포스터의 빈 모서리는 포스터가 아님")
+	check_eq(clicks.size(),1,"포스터 탭은 투표 화면을 열지 않음")
 	pan.free()
 
 
@@ -335,6 +346,12 @@ func test_plaza_bench_back_path_is_walkable() -> void:
 	check(Navigation.segment_clear(gap, gap, obstacles, 0.4), "벤치와 돌담 사이 틈이 비어 있음")
 	check(not Navigation.find_path(gap, behind, obstacles, bounds).is_empty(), "틈에서 벤치 뒤로 이어짐")
 	check(not Navigation.segment_clear(Vector2(-3.8, 8.0), Vector2(-3.8, 8.0), obstacles, 0.4), "벤치 자리는 여전히 막힘")
+	# 동쪽 화분 아래 ~ 돌담 사이: 화분도 자기 방향 직사각형으로 막아서 사람·산책 고양이 모두 지나감
+	var east := Vector2(5.0, 10.3)
+	for r in [0.4, 0.42]:
+		check(Navigation.segment_clear(east, east, obstacles, r), "동쪽 화분 아래 빈자리 (반지름 %.2f)" % r)
+	check(not Navigation.find_path(east, Vector2(7.6, 8.2), obstacles, bounds).is_empty(), "화분 아래에서 벤치 옆으로 이어짐")
+	check(not Navigation.segment_clear(Vector2(4.7, 9.2), Vector2(4.7, 9.2), obstacles, 0.4), "화분 자리는 여전히 막힘")
 
 
 func test_map_house_names_and_explicit_bench_prompt() -> void:

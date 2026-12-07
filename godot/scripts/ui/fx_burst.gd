@@ -11,6 +11,8 @@ var life := 0.5
 var icon: Texture2D
 var icon_size := 26.0
 var rise := 0.0
+## 목적지 클릭처럼 흰색·금색 고리가 퍼짐 (UI 클릭용, 반지름 px)
+var rings := 0.0
 var t := 0.0
 const GLINT: Texture2D = preload("res://assets/ui/reference/fx-trail.svg")
 var _star: Texture2D
@@ -48,6 +50,14 @@ func _draw() -> void:
 	var k := clampf(t / life, 0.0, 1.0)
 	var e := 1.0 - pow(1.0 - k, 3.0)
 	var a := 1.0 - k * k
+	if rings > 0:
+		for i in 2:
+			var kk := clampf((t - i * 0.06) / maxf(0.01, life - i * 0.06), 0.0, 1.0)
+			var ee := 1.0 - pow(1.0 - kk, 2.0)
+			var rad := rings * (0.3 + ee * (0.85 if i == 0 else 1.15))
+			var col := Color("#ffffff") if i == 0 else Color("#f6c445")
+			col.a = 0.9 * (1.0 - kk)
+			if col.a > 0.01: draw_arc(Vector2.ZERO, rad, 0, TAU, 40, col, 3.0 - i * 0.6, true)
 	if _star:
 		for i in _angles.size():
 			var ang: float = _angles[i]

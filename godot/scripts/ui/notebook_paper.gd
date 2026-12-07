@@ -10,7 +10,7 @@ var reserve_header_end := false
 var header_rule_y := 74.0
 static var traced_points := {}
 const SIDE: Texture2D = preload("res://assets/ui/reference/side-bookmark.svg")
-const FOLD: Texture2D = preload("res://assets/ui/reference/corner-fold.svg")
+## 건의 07: 오른쪽 아래 노란 접힌 모서리는 다음 페이지 버튼처럼 보여서 그리지 않음
 const GINGHAM: Texture2D = preload("res://assets/ui/reference/gingham.svg")
 const LEAF: Texture2D = preload("res://assets/ui/reference/leaf-right.svg")
 
@@ -87,11 +87,9 @@ func _draw() -> void:
 					draw_rect(Rect2(p, Vector2(14, 11)), Color(0.94, 0.76, 0.33, 0.12 if (x+y)%2 else 0.23))
 	if kind == "notebook":
 		_stitches(Rect2(Vector2(11,11),size-Vector2(22,22)),Color("#e4d3aa"))
-		draw_texture_rect(FOLD,Rect2(size.x-35,size.y-35,30,30),false)
 		if size.x >= 440: draw_texture_rect(GINGHAM,Rect2(size.x-132,13,86,48),false,Color(1,1,1,0.62))
 	if kind == "card":
 		_stitches(Rect2(Vector2(9, 9), size - Vector2(18, 18)),seam_override if seam_override.a>0 else Color("#e7b59d"))
-		draw_texture_rect(FOLD,Rect2(size.x-31,size.y-31,25,25),false,Color(1,1,1,0.7))
 	else:
 		if size.x >= 400 and not reserve_header_end: draw_texture_rect(LEAF,Rect2(size.x-99,34,29,27),false)
 		draw_set_transform(Vector2.ZERO)

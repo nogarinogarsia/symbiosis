@@ -795,3 +795,9 @@ func test_exhibition_first_load_preserves_existing_public_save() -> void:
 	check(mem.get_item(GameState.KEY)!=null,"old source save is retained")
 	check(mem.get_item(imported.save_key())!=null,"exhibition save is written separately")
 	Params.exhibition = previous
+
+
+func test_income_per_hour_total_matches_cat_rates() -> void:
+	_fresh()
+	check(g.income_per_hour_total() > 0, "새 게임 고양이도 수입이 있음")
+	check(absf(g.income_per_hour_total() - _rate()) < 1e-6, "냥 팝업의 시간당 수입 = 고양이별 수입 합")

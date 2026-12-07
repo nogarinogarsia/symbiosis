@@ -278,7 +278,11 @@ func _ready() -> void:
 ## 창 크기에 맞춰 UI 배율을 정함: 가로 화면은 논리 900×506, 세로 화면은 논리 너비 470
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		FxBurst.spawn(click_layer, e.position, {"stars": 4, "spread": 16, "star_size": 9, "life": 0.4})
+		# 창(게시판 등)이 나중에 추가돼도 반짝임이 항상 맨 위에 보이게
+		click_layer.move_to_front()
+		var on_ui := get_viewport().gui_get_hovered_control() != null
+		# UI를 누를 때도 목적지 클릭처럼 흰색·금색 고리 + 별 (맵 클릭은 바닥 고리가 따로 있음)
+		FxBurst.spawn(click_layer, e.position, {"stars": 5 if on_ui else 4, "spread": 22 if on_ui else 16, "star_size": 10 if on_ui else 9, "life": 0.5 if on_ui else 0.4, "rings": 26.0 if on_ui else 0.0})
 
 
 ## 돌봄 이펙트: 고양이 머리 위에서 하트가 톡 튀어 오르고 분홍·금색 선이 퍼짐 (컨셉 09)
@@ -352,7 +356,7 @@ func _hud_pill_button(text: String, cb: Callable, variant := "cream", key := "")
 	var parts := UIKit.split_icon(text)
 	b.text = parts[1]
 	var big := variant == "prompt"
-	var pad := Vector4(12, 5, 14, 5) if not big else Vector4(14, 7, 18, 7)
+	var pad := Vector4(12, 5, 14, 5) if not big else Vector4(14, 7, 15, 7)
 	var st := UIKit.hud_style(99, pad)
 	var hv := UIKit.hud_style(99, pad)
 	hv.bg_color = Color(UIKit.YELLOW_BG)
@@ -388,14 +392,14 @@ func _add_key_hint(b: Button, key: String, left := false) -> void:
 		if st:
 			st = st.duplicate()
 			if left:
-				st.content_margin_left += 22
+				st.content_margin_left += 23
 			else:
 				st.content_margin_right += 20
 			b.add_theme_stylebox_override(k, st)
 	var place := func():
 		var bs := box.get_combined_minimum_size()
 		box.size = bs
-		box.position = Vector2(10 if left else b.size.x - bs.x - 9, (b.size.y - bs.y) / 2)
+		box.position = Vector2(12 if left else b.size.x - bs.x - 9, (b.size.y - bs.y) / 2)
 	b.resized.connect(place)
 	place.call()
 
@@ -455,11 +459,10 @@ func _build_layout() -> void:
 	add_child(hud)
 	logo = make_logo(44)
 	hud.add_child(logo)
-	coins_btn = _hud_pill_button("🪙 0냥", func(): pass)
-	coins_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coins_btn = _hud_pill_button("🪙 0냥", func(): _toggle_pop("income"))
 	coins_btn.focus_mode = Control.FOCUS_NONE
 	coins_btn.add_theme_font_size_override("font_size", 13)
-	coins_btn.tooltip_text = "고양이 수입이 자동으로 적립됩니다"
+	coins_btn.tooltip_text = "시간당 수입"
 	coins_btn.icon = UIKit.icon_tex("coin")
 	coins_btn.add_theme_constant_override("icon_max_width", 18)
 	coins_btn.add_theme_constant_override("h_separation", 6)
@@ -517,10 +520,7 @@ func _build_layout() -> void:
 	pen_button.add_theme_font_size_override("font_size", 12)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		pen_button.add_theme_color_override(k, Color(UIKit.INK))
-	pen_button.icon = UIKit.icon_tex("sprout")
-	pen_button.add_theme_constant_override("icon_max_width", 15)
-	for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
-		pen_button.add_theme_color_override(k, Color.WHITE)
+	pen_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pen_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	pen_button.pressed.connect(func(): _toggle_pop("pen"))
 	pen_button.visible = false
@@ -881,8 +881,9 @@ func _fit_modal() -> void:
 				ch.clip_text = true
 				ch.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 				ch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.size = Vector2(dw-(138 if dw >= 420 else 128), maxf(bs.y, 30))
-		b.position = Vector2(modal_dialog.position.x+34, modal_dialog.position.y + 22)
+				ch.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if modal_has_close else HORIZONTAL_ALIGNMENT_CENTER
+		b.size = Vector2(dw-(138 if dw >= 420 else 128) if modal_has_close else dw-68, maxf(bs.y, 30))
+		b.position = Vector2(modal_dialog.position.x+34, modal_dialog.position.y + (21.0 if choosing_player_name else 22.0))
 	modal_band.visible = not showcase
 	modal_band.position = modal_dialog.position
 	modal_band.size = Vector2(dw, band_h)
@@ -1218,6 +1219,8 @@ func _layout_showcase_ground() -> void:
 	cat_ground.queue_redraw()
 
 
+## 제목 앞 아이콘 없이 (집 관련 창은 울타리 아이콘을 쓰지 않음)
+const NO_ICON := "-"
 func _modal_head(icon: String, title: String, close := true) -> Control:
 	modal_pending_title = title
 	for ch in modal_banner.get_children():
@@ -1227,7 +1230,7 @@ func _modal_head(icon: String, title: String, close := true) -> Control:
 	var t := HBoxContainer.new()
 	t.add_theme_constant_override("separation", 7)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t.add_child(UIKit.icon(ic if ic != "" else "paw", 16, UIKit.GREEN_INK))
+	if icon != NO_ICON: t.add_child(UIKit.icon(ic if ic != "" else "paw", 16, UIKit.GREEN_INK))
 	t.set_meta("ui_title",true)
 	t.add_child(UIKit.display_label(title,UIKit.MOBILE_TITLE_SIZE if narrow else UIKit.WEB_TITLE_SIZE,UIKit.INK))
 	modal_banner.add_child(t)
@@ -1868,7 +1871,6 @@ func _layout_care_card() -> void:
 
 # ───── 작은 팝업: 수입 받기 · 우리 관리 ─────
 func _toggle_pop(kind: String) -> void:
-	if kind == "income": return
 	if U["busy"] or modal.visible:
 		return
 	if pop.visible and pop_kind == kind:
@@ -1889,27 +1891,61 @@ func _render_pop() -> void:
 	pop.add_child(v)
 	var x := UIKit.icon_button("×", func(): pop.visible = false, 22, Color(0, 0, 0, 0), UIKit.INK2, 12)
 	if pop_kind == "income":
-		var n := g.pending_income()
-		var tl := UIKit.label("모인 수입",14,UIKit.INK,true,false)
+		# 건의 04: 지금 얼마를 버는지 — 고양이마다 얼굴·이름·등급·시간당 냥, 맨 아래 합계 (수입은 자동으로 모임)
+		var tl := UIKit.label("우리 고양이 수입",15,UIKit.INK,true,false)
 		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_child(UIKit.hbox([UIKit.icon("coin",18), tl, x], 6))
-		var amount := UIKit.vbox([UIKit.center_label("%s냥" % _comma(n),UIKit.MOBILE_TITLE_SIZE if narrow else 24,UIKit.INK,true)],4)
-		amount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		v.add_child(UIKit.hbox([UIKit.illustration("savings-jar",78,76),amount],8))
-		var b := UIKit.button("받기", func(): pop.visible = false; _collect_income(), "leaf", false, n <= 0)
-		v.add_child(b)
+		var cats: Array = g.my_cats()
+		cats.sort_custom(func(a, b): return CatEngine.income_per_hour(a) > CatEngine.income_per_hour(b))
+		var list := VBoxContainer.new()
+		list.add_theme_constant_override("separation",6)
+		for c in cats:
+			var face := TextureRect.new()
+			face.texture = Thumbnails.get_portrait(c,96)
+			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			face.custom_minimum_size = Vector2(40,40)
+			# 등급은 이름 왼쪽, 이름은 크게
+			var nm := UIKit.label(str(c["name"]),16,UIKit.INK,true,false)
+			nm.clip_text = true
+			nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			var gi := int(c["grade"])
+			var grade := UIKit.badge(Params.GRADES[gi],Params.GRADE_COLORS[gi])
+			grade.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var amt := UIKit.label("%s냥" % _comma(roundi(CatEngine.income_per_hour(c))),15,UIKit.INK,true,false)
+			amt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			var row := PanelContainer.new()
+			row.add_theme_stylebox_override("panel",UIKit.sb("#fbf3e3",12,0,"#ffffff",Vector4(8,4,12,4)))
+			var line := UIKit.hbox([face,grade,nm,amt],8)
+			line.alignment = BoxContainer.ALIGNMENT_BEGIN
+			row.add_child(line)
+			list.add_child(row)
+		if cats.is_empty(): list.add_child(UIKit.center_label("아직 고양이가 없어요",12,UIKit.INK2,false))
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.custom_minimum_size.y = minf(cats.size()*58.0, 290.0)
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(list)
+		v.add_child(scroll)
+		var total_l := UIKit.label("합계 (%d마리)" % cats.size(),13,UIKit.INK2,true,false)
+		total_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var total_box := PanelContainer.new()
+		total_box.add_theme_stylebox_override("panel",UIKit.sb("#e7ebd2",12,0,"#ffffff",Vector4(12,8,12,8)))
+		total_box.add_child(UIKit.hbox([total_l,UIKit.label("시간당 %s냥" % _comma(roundi(g.income_per_hour_total())),16,UIKit.GREEN_INK,true,false)],8))
+		v.add_child(total_box)
 	else:
 		var pen := g.pen_status()
 		var title := UIKit.label(g.player_display_name()+"의 집",17,UIKit.INK,true,false)
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title.clip_text = true
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		v.add_child(UIKit.hbox([UIKit.icon("sprout",24,Color.WHITE),title,x],8))
+		# 그림·아이콘 없이 깔끔하게: 제목 / 단계·마릿수 가운데 / 다음 정원 / 버튼
+		v.add_child(UIKit.hbox([title,x],8))
 		var level_badge := UIKit.badge("Lv.%d" % pen["level"],UIKit.GREEN)
 		level_badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		var detail := UIKit.vbox([level_badge,UIKit.center_label("%d / %d마리" % [pen["count"],pen["capacity"]],14,UIKit.INK,true)],8)
-		detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		v.add_child(UIKit.hbox([UIKit.illustration("cottage-pen",100,82),detail],12))
+		v.add_child(UIKit.vbox([level_badge,UIKit.center_label("%d / %d마리" % [pen["count"],pen["capacity"]],20,UIKit.INK,true)],6))
 		if pen["next"] != null:
 			var next: Dictionary = pen["next"]
 			v.add_child(UIKit.box([UIKit.info_row("sprout","다음 정원","%d마리" % next["capacity"],12),UIKit.info_row("coin","확장 비용","%s냥" % _comma(next["cost"]),12)],UIKit.PANEL_2,UIKit.PANEL_2,14,0,10))
@@ -2219,10 +2255,10 @@ func _show_full_notice() -> void:
 	modal_width = 340
 	var cap := PanelContainer.new()
 	cap.add_theme_stylebox_override("panel", UIKit.sb("#ffffff", 99, 1, UIKit.LINE, Vector4(14, 3, 14, 3)))
-	cap.add_child(UIKit.label("🏡  %d/%d" % [pen["count"], pen["capacity"]], 14, UIKit.INK, true, false))
+	cap.add_child(UIKit.label("%d/%d마리" % [pen["count"], pen["capacity"]], 14, UIKit.INK, true, false))
 	cap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_open_modal([UIKit.illustration("cottage-pen",132,94), UIKit.center_label("빈자리가 없어요", 16, UIKit.INK, true), cap,
-		UIKit.button("🏡 집 확장", func(): _close_modal(); _act("upgradepen"), "leaf", false, pen["next"] == null),
+		UIKit.button("집 확장", func(): _close_modal(); _act("upgradepen"), "leaf", false, pen["next"] == null),
 		UIKit.button("🐱  내 고양이", _open_owned_first, "gray")])
 
 
@@ -2645,11 +2681,15 @@ func _npc_view() -> void:
 func show_player_name_prompt() -> void:
 	choosing_player_name = true
 	var input := LineEdit.new()
-	input.placeholder_text = "플레이어 이름 · 1~12자"
+	input.placeholder_text = "이름을 알려주세요 (1~12자)"
 	input.max_length = 12
-	input.custom_minimum_size.y = 48
+	input.custom_minimum_size.y = 52
 	input.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var error_label := UIKit.center_label("",12,UIKit.RED)
+	input.add_theme_font_override("font",Fonts.title())
+	input.add_theme_font_size_override("font_size",18)
+	input.add_theme_stylebox_override("normal",UIKit.sb("#ffffff",14,2,UIKit.LINE,Vector4(14,8,14,8)))
+	input.add_theme_stylebox_override("focus",UIKit.sb("#ffffff",14,2,UIKit.GREEN,Vector4(14,8,14,8)))
+	var error_label := UIKit.center_label("",13,UIKit.RED)
 	error_label.visible = false
 	var confirm := func():
 		var error := g.set_player_name(input.text)
@@ -2661,8 +2701,21 @@ func show_player_name_prompt() -> void:
 		_close_modal()
 		render()
 	input.text_submitted.connect(func(_text): confirm.call())
-	modal_width = 350
-	_open_modal([_modal_head("sprout","이름을 알려 주세요",false),UIKit.illustration("cottage-pen",116,84),input,error_label,UIKit.button("마을에 들어가기",confirm,"leaf")])
+	modal_width = 340
+	var enter := UIKit.button("마을에 들어가기",confirm,"leaf")
+	enter.custom_minimum_size.y = 48
+	enter.add_theme_font_size_override("font_size",16)
+	_modal_head(NO_ICON,"",false)
+	for ch in modal_banner.get_children():
+		modal_banner.remove_child(ch)
+		ch.queue_free()
+	var head := HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(make_logo(64))
+	modal_banner.add_child(head)
+	_open_modal([input,error_label,enter])
+	input.call_deferred("grab_focus")
 
 
 func _restore_modal_scroll(key: String,revision: int) -> void:
@@ -2748,7 +2801,7 @@ func _show_capacity_notice() -> void:
 	if pen["over"] <= 0:
 		return
 	modal_width = 290
-	_open_modal([UIKit.center_label("🏡", 24, UIKit.INK), UIKit.center_label("집 정원 안내", 15, UIKit.INK, true),
+	_open_modal([UIKit.center_label("집 정원 안내", 15, UIKit.INK, true),
 		UIKit.box([UIKit.center_label("⚠ %d/%d마리 · %d마리 초과" % [pen["count"], pen["capacity"], pen["over"]], 12, UIKit.RED, true)], UIKit.PEACH_BG, UIKit.PEACH_BG, 10, 0, 6),
 		UIKit.center_label("고양이는 보존돼요.\n정리하거나 확장해 주세요.", 11, UIKit.INK),
 		UIKit.pair(UIKit.button("🐱 내 고양이", _open_owned_first, "leaf"), UIKit.button("나중에", _close_modal, "gray"))])
@@ -2758,7 +2811,9 @@ func _show_capacity_notice() -> void:
 func _place_notice(zone: String) -> void:
 	modal_width = 340
 	var name := _place_short(zone)
-	_open_modal([UIKit.center_label({"shop": "🏪", "breed": "💞", "dex": "📖"}.get(zone, "🏡"), 30, UIKit.INK),
+	var icons := {"shop": "🏪", "breed": "💞", "dex": "📖"}
+	var head := [UIKit.center_label(icons[zone], 30, UIKit.INK)] if icons.has(zone) else []
+	_open_modal(head + [
 		UIKit.box([UIKit.center_label("ⓘ  %s에서 이용할 수 있어요" % name, 12, UIKit.RED, true)], UIKit.PEACH_BG, UIKit.PEACH_BG, 99, 0, 6),
 		UIKit.pair(UIKit.button("📍 이동하기", func(): _navigate(zone), "leaf"), UIKit.button("닫기", _close_modal, "gray"))])
 
@@ -2788,7 +2843,7 @@ func _show_map() -> void:
 			destinations.append(UIKit.button(map._label_text(id),func():
 				U["mapSel"] = id
 				_show_map(),"yellow" if id == zid else "pale",true))
-		side.add_child(UIKit.button("🌱 내 집 찾기",func():
+		side.add_child(UIKit.button("내 집 찾기",func():
 			U["mapSel"] = "home"
 			_show_map(),"leaf" if zid == "home" else "pale"))
 		side.add_child(UIKit.section("어디로 갈까요?"))
@@ -2843,7 +2898,7 @@ func _show_pen_levels() -> void:
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	modal_width = 420
-	_open_modal([_modal_title_center("🏡", "집 확장 단계"), (UIKit.vbox([right,list],16) if narrow else UIKit.hbox([list,right],16)),
+	_open_modal([_modal_title_center(NO_ICON, "집 확장 단계"), (UIKit.vbox([right,list],16) if narrow else UIKit.hbox([list,right],16)),
 		UIKit.hint("냥은 시간 수입·새 도감 보상·고양이 상세 보내기로 모아요. 초과한 고양이를 자동으로 보내거나 삭제하지 않아요.")])
 
 
@@ -2869,9 +2924,9 @@ func _show_settings() -> void:
 			body.add_child(UIKit.button("내 고양이 열기",func(): _close_modal(); U["homeMode"]="list"; _open_panel("home"),"leaf"))
 		"help":
 			body.add_child(UIKit.feature_note("guide-notebook","마을 생활 수첩","자주 쓰는 조작을 한눈에 확인해요."))
-			for item in [["pin","이동","WASD·방향키 또는 땅 클릭\n모바일에서는 조이스틱으로 이동해요."],["paw","고양이 돌보기","고양이를 누르면 밥·놀이·쓰담·청소를 할 수 있어요."],["map","장소 이용","지도에서 목적지를 고르면 걸어가요. 도착하면 메뉴가 열려요."],["coin","수입 받기","오른쪽 위 냥을 눌러 모인 수입을 받아요."]]:
+			for item in [["pin","이동","WASD·방향키 또는 땅 클릭\n모바일에서는 조이스틱으로 이동해요."],["paw","고양이 돌보기","고양이를 누르면 밥·놀이·쓰담·청소를 할 수 있어요."],["map","장소 이용","지도에서 목적지를 고르면 걸어가요. 도착하면 메뉴가 열려요."],["coin","수입 보기","오른쪽 위 냥을 누르면 시간당 수입을 볼 수 있어요."]]:
 				body.add_child(UIKit.guide_line(item[0],item[1],item[2]))
-			body.add_child(UIKit.row([UIKit.button("🏡 집 확장 단계",_show_pen_levels,"gray",true),UIKit.button("🗺 장소 안내",_show_map,"pale",true)]))
+			body.add_child(UIKit.row([UIKit.button("집 확장 단계",_show_pen_levels,"gray",true),UIKit.button("🗺 장소 안내",_show_map,"pale",true)]))
 		"save":
 			body.add_child(UIKit.feature_note("backup-envelope","마을 기록 보관함","현재 진행을 파일로 보관하고, 이전 백업을 다시 불러올 수 있어요."))
 			body.add_child(UIKit.button("⬇ 백업 저장",_backup,"leaf"))
@@ -3051,16 +3106,15 @@ func _act(act: String, data := {}) -> void:
 				rows.append(UIKit.divider())
 				rows.append(UIKit.info_row("🪙", "보유 냥", "%s냥" % _comma(int(g.coins)), 12))
 				rows.append(UIKit.box([UIKit.center_label("ⓘ  %s냥 부족" % _comma(short), 12, UIKit.RED, true)], UIKit.PEACH_BG, UIKit.PEACH_BG, 10, 0, 6))
-				var pend := g.pending_income()
 				var btns := HFlowContainer.new()
 				btns.add_theme_constant_override("h_separation",8)
 				btns.add_theme_constant_override("v_separation",8)
-				for b in [UIKit.button("취소", _close_modal, "gray"), UIKit.button("확장하기", Callable(), "leaf", false, true), UIKit.button("🪙 수입 받기", func(): _close_modal(); _collect_income(); _act("upgradepen"), "pale", false, pend <= 0)]:
+				for b in [UIKit.button("취소", _close_modal, "gray"), UIKit.button("확장하기", Callable(), "leaf", false, true)]:
 					b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 					btns.add_child(b)
 				rows.append(btns)
 				modal_width = 400
-				_open_modal([_modal_title_center("🏡", "집 확장")] + rows)
+				_open_modal([_modal_title_center(NO_ICON, "집 확장")] + rows)
 				return
 			rows.append(UIKit.pair(UIKit.button("취소", _close_modal, "gray"), UIKit.button("확장하기", func():
 				_close_modal()
@@ -3072,7 +3126,7 @@ func _act(act: String, data := {}) -> void:
 					toast(r["msg"])
 				render(), "leaf")))
 			modal_width = 400
-			_open_modal([_modal_title_center("🏡", "집 확장 확인")] + rows)
+			_open_modal([_modal_title_center(NO_ICON, "집 확장 확인")] + rows)
 
 
 func _collect_income() -> void:

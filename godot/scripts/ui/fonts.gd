@@ -1,8 +1,8 @@
 class_name Fonts
 extends RefCounted
-## UI 글꼴: 사용자 선택 C안. 제목·버튼은 배민 주아, 본문은 고운돋움 (모두 SIL OFL 1.1).
+## UI 글꼴: 제목·버튼은 온글잎 박다현체(온글잎·보이저엑스 무료 배포, 12/8 배민 주아에서 교체), 본문은 고운돋움(SIL OFL 1.1).
 ## 이모지는 Noto Color Emoji(웹) / 시스템 이모지 글꼴로 대체.
-const TITLE_PATH := "res://assets/fonts/Jua-Regular.ttf"
+const TITLE_PATH := "res://assets/fonts/OwnglyphParkDaHyun.ttf"
 const BODY_PATH := "res://assets/fonts/GowunDodum-Regular.ttf"
 const EMOJI_PATH := "res://assets/fonts/NotoColorEmoji.ttf"
 
@@ -16,7 +16,7 @@ static var _display: Font
 ## 창 제목·이름표·큰 숫자에만 쓰는 둥근 글꼴 (모여봐요 동물의 숲처럼 제목은 둥글게, 나머지는 깔끔하게)
 static func display() -> Font:
 	if _display == null:
-		_display = _make(DISPLAY_PATH)
+		_display = title()
 	return _display
 
 
@@ -41,10 +41,38 @@ static func _make(path: String) -> Font:
 	return f
 
 
+## 박다현체는 같은 크기에서 글자가 주아체보다 작고 살짝 아래에 앉음 →
+## 메모리 안에서만 크게(파일은 그대로) + 기준선을 조금 올려 버튼·알약 가운데에 오게
+const TITLE_SCALE := 1.2
+const TITLE_BASELINE := -0.05
+
 static func title() -> Font:
 	if _title == null:
-		_title = _make(TITLE_PATH)
+		var v := FontVariation.new()
+		v.base_font = _scaled(_make(TITLE_PATH), TITLE_SCALE)
+		v.baseline_offset = TITLE_BASELINE
+		_title = v
 	return _title
+
+
+## 글꼴 데이터의 head.unitsPerEm만 줄여 글자·간격·줄 높이를 함께 키움 (원본 파일은 수정하지 않음)
+static func _scaled(src: FontFile, k: float) -> FontFile:
+	var d: PackedByteArray = src.data.duplicate()
+	if d.size() < 12: return src
+	var tables := (d[4] << 8) | d[5]
+	for i in tables:
+		var rec := 12 + i * 16
+		if d.slice(rec, rec + 4).get_string_from_ascii() == "head":
+			var off := (d[rec + 8] << 24) | (d[rec + 9] << 16) | (d[rec + 10] << 8) | d[rec + 11]
+			var upem := (d[off + 18] << 8) | d[off + 19]
+			var nu := int(round(upem / k))
+			d[off + 18] = (nu >> 8) & 0xff
+			d[off + 19] = nu & 0xff
+			var out := FontFile.new()
+			out.data = d
+			out.fallbacks = src.fallbacks
+			return out
+	return src
 
 
 static func body() -> Font:

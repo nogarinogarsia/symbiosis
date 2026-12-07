@@ -135,7 +135,7 @@ static func oriented_collider(item: Dictionary) -> Array:
 
 
 ## 자기 방향 직사각형으로 막는 길쭉한 소품
-const ORIENTED := ["wood_slat_bench", "stone_wall_straight", "stone_retaining_wall"]
+const ORIENTED := ["wood_slat_bench", "stone_wall_straight", "stone_retaining_wall", "flower_planter_box"]
 
 static func collider(item: Dictionary, force_solid := false):
 	var e := entry(item["asset"])

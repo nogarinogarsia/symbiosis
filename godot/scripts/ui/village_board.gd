@@ -146,8 +146,52 @@ func _render() -> void:
 		board_pan.setup(surface,k)
 		board_pan._initial_position()
 		board_pan.popular_pressed.connect(func(): ballot_open = true; _render())
+		for i in POSTER_ORDER:
+			var tex := FIGMA_POSTERS[i]
+			var h: float = POSTER_HEIGHTS[i]
+			board_pan.posters.append({"rect": Rect2(POSTER_POSITIONS[i],Vector2(h*tex.get_width()/tex.get_height(),h)),"angle": deg_to_rad(POSTER_ANGLES[i]),"texture": tex})
+		board_pan.poster_pressed.connect(_show_poster)
 	queue_redraw()
 	_restore_board_scroll(scroll_context,scroll_revision)
+
+## 건의 05: 포스터를 누르면 화면 가운데 크게 (아무 데나 누르면 닫힘)
+var poster_view: Control
+func _show_poster(tex: Texture2D) -> void:
+	if is_instance_valid(poster_view): poster_view.queue_free()
+	var vp := get_viewport_rect().size
+	var shade := ColorRect.new()
+	shade.color = Color(0.13,0.09,0.05,0.72)
+	shade.position = Vector2.ZERO
+	shade.size = vp
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	var pic := TextureRect.new()
+	pic.texture = tex
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.position = Vector2(vp.x*.06,vp.y*.08)
+	pic.size = Vector2(vp.x*.88,vp.y*.8)
+	shade.add_child(pic)
+	var x := UIKit.icon_button("close",func(): _close_poster(),40,UIKit.CREAM,UIKit.INK)
+	x.position = Vector2(vp.x-56,16)
+	shade.add_child(x)
+	shade.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed): _close_poster())
+	add_child(shade)
+	poster_view = shade
+	shade.modulate.a = 0
+	pic.pivot_offset = pic.size/2
+	pic.scale = Vector2.ONE*.9
+	var tw := create_tween().set_parallel()
+	tw.tween_property(shade,"modulate:a",1.0,.15)
+	tw.tween_property(pic,"scale",Vector2.ONE,.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(GameAudio.current): GameAudio.current.play("select")
+
+
+func _close_poster() -> void:
+	if is_instance_valid(poster_view): poster_view.queue_free()
+	poster_view = null
+
 
 var _board_redraw := 0.0
 func _process(dt: float) -> void:
@@ -498,7 +542,7 @@ func _cat_card(id: String,_posting: bool,_votes: int) -> Control:
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.custom_minimum_size = Vector2(0,78)
-	# 이름: 가운데 정렬된 알약 (이름 길이에 맞게 늘어남, 게시하기 버튼과 같은 크림색)
+	# 이름: 가운데 정렬된 알약 (이름 길이에 맞게 늘어남)
 	var cat_name: String = cat["name"]
 	var name_label := UIKit.label(cat_name if cat_name.length() <= 10 else cat_name.left(9) + "…",12,UIKit.INK,true,false)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -513,7 +557,7 @@ func _cat_card(id: String,_posting: bool,_votes: int) -> Control:
 			message = ""
 			if not game.save(): message = "현재 창에만 적용됐어요. 저장 공간을 확인해 주세요."
 			picking = false
-			_render(),"pale",true)
+			_render(),"leaf",true)
 	action.custom_minimum_size.y = 44
 	var content: Array = [portrait,name_pill]
 	content.append(action)

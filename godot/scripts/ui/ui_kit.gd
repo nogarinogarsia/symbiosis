@@ -104,13 +104,16 @@ static func dark_style(radius := 99, pad := Vector4(12, 4, 14, 4)) -> StyleBoxFl
 
 ## 키 표시: 갈색 동그라미 안 흰 글자 (동물의 숲 버튼 안내처럼)
 static func key_badge(key: String) -> Control:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", sb(INK, 99, 0, "#ffffff", Vector4(5, 0, 5, 1)))
-	var l := label(key, 9, "#ffffff", true, false)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	p.add_child(l)
-	p.custom_minimum_size = Vector2(16, 16)
+	var p := Panel.new()
+	p.add_theme_stylebox_override("panel", sb(INK, 99, 0, "#ffffff", Vector4.ZERO))
+	p.custom_minimum_size = Vector2(17, 17)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := label(key, 10, "#ffffff", true, false)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(l)
 	return p
 
 
