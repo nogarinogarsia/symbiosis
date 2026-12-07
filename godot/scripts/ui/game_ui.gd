@@ -412,6 +412,9 @@ func handle_shortcut(e: InputEventKey) -> bool:
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return false
 	match e.keycode:
+		KEY_QUOTELEFT:
+			_toggle_dev_panel()
+			return true
 		KEY_C:
 			if not modal.visible:
 				_goto_tab("home")
@@ -427,6 +430,40 @@ func handle_shortcut(e: InputEventKey) -> bool:
 				_open_place()
 				return true
 	return false
+
+
+# ───── 개발자 패널 (` 키) ─────
+var dev_panel: PanelContainer
+
+func _toggle_dev_panel() -> void:
+	if is_instance_valid(dev_panel):
+		dev_panel.queue_free()
+		dev_panel = null
+		return
+	dev_panel = PanelContainer.new()
+	dev_panel.add_theme_stylebox_override("panel", UIKit.panel_style(16, Vector4(14, 12, 14, 14)))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	col.add_child(UIKit.label("DEV", 14, UIKit.INK, true, false))
+	col.add_child(UIKit.button("교배 리셋", _dev_action.bind("breed"), "leaf", true))
+	col.add_child(UIKit.button("돈 99999", _dev_action.bind("coins"), "leaf", true))
+	col.add_child(UIKit.button("모두 성체로", _dev_action.bind("grow"), "leaf", true))
+	col.add_child(UIKit.button("우리 +5", _dev_action.bind("pen"), "leaf", true))
+	dev_panel.add_child(col)
+	add_child(dev_panel)
+	dev_panel.reset_size()
+	dev_panel.position = Vector2(16, (size.y - dev_panel.size.y) / 2)
+
+
+func _dev_action(kind: String) -> void:
+	match kind:
+		"breed": g.dev_reset_breeding()
+		"coins": g.dev_set_coins(99999)
+		"pen": g.dev_add_pen(5)
+		"grow":
+			for c in g.dev_grow_all():
+				toast("%s의 성격은 \"%s\"!" % [c["name"], Personality.PERSONALITIES[c["personality"]]["name"]], true)
+	render()
 
 
 static func make_logo(height: float) -> Control:
@@ -2057,20 +2094,20 @@ func _breed_view() -> void:
 		var fl := UIKit.label("⚠ 빈자리가 없어요 (%d/%d) · 눌러서 정리하기" % [pen["count"], pen["capacity"]], 11, UIKit.RED, true)
 		full.add_child(fl)
 		full.pressed.connect(_show_full_notice)
-		panel_body.add_child(full)
+		panel_head.add_child(full)
 	var msg := g.check_breed(f, m) if f != null and m != null else ""
 
 	if msg != "":
-		panel_body.add_child(UIKit.label(msg, 11, UIKit.RED))
+		panel_head.add_child(UIKit.label(msg, 11, UIKit.RED))
 	if neighbor != "":
 		var gap := Control.new()
-		gap.custom_minimum_size.y = 14
-		panel_body.add_child(gap)
+		gap.custom_minimum_size.y = 2
+		panel_head.add_child(gap)
 	if B.get("pick_npc",false):
 		var owner_name := ""
 		for owner in g.npcs:
 			if owner["id"] == neighbor: owner_name = owner["name"]
-		panel_body.add_child(UIKit.section(owner_name+"의 고양이"))
+		panel_head.add_child(UIKit.section(owner_name+"의 고양이"))
 		var neighbors := []
 		for owner in g.npcs:
 			if owner["id"] != neighbor: continue
@@ -2081,11 +2118,11 @@ func _breed_view() -> void:
 				neighbors.append(_card(candidate,{"compact":true,"display":76,"padding":6,"meta":candidate["name"],"show_grade":true,"on":func(): _choose_npc_parent(selected_id)}))
 		panel_body.add_child(UIKit.grid_cols(neighbors,3,10))
 		return
-	panel_body.add_child(UIKit.section("%s가 될 고양이" % ("아빠" if B["slot"] == "father" else "엄마")))
+	panel_head.add_child(UIKit.section("%s가 될 고양이" % ("아빠" if B["slot"] == "father" else "엄마")))
 	if neighbor != "":
-		panel_body.add_child(UIKit.label("내 고양이",12,UIKit.INK2,true,false))
+		panel_head.add_child(UIKit.label("내 고양이",12,UIKit.INK2,true,false))
 	else:
-		panel_body.add_child(UIKit.folder_tabs([["mine","내 고양이"],["shop","사랑방"]],B["src"],func(k): B["src"]=k; render(),12))
+		panel_head.add_child(UIKit.folder_tabs([["mine","내 고양이"],["shop","사랑방"]],B["src"],func(k): B["src"]=k; render(),12))
 	var list := _candidate_list(B["slot"], B["src"])
 	var cards := []
 	for e in list:
