@@ -18,7 +18,7 @@ const DEX_MILESTONE_EVERY := 25
 const DEX_MILESTONE_REWARD := 200
 const SHOP_SIZE := 8
 const SHOP_REFRESH_MS := 6.0 * 3600e3
-const START_COINS := 999
+const START_COINS := 200
 const PLAYER_NAME := "아형"
 const PEN_LEVELS := [
 	{"capacity": 6, "cost": 0}, {"capacity": 7, "cost": 240}, {"capacity": 9, "cost": 650},

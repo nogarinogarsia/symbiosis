@@ -457,6 +457,9 @@ func _prop_y(item: Dictionary) -> float:
 	var z: float = item["z"]
 	var low: bool = item["asset"] == "stone_retaining_wall" or item["asset"] == "stone_wood_steps"
 	var base := minf(T(x, z - 2.2), T(x, z + 2.2)) if low else T(x, z)
+	if item["asset"] == "stone_wood_steps":
+		# Keep the wooden treads above the sloped terrain and its raised road mesh.
+		base += 0.28
 	return base + _garden_y(x, z)
 
 

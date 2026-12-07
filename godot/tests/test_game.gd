@@ -235,7 +235,7 @@ func test_corrupt_save_preserved() -> void:
 # ───── pen.test.js ─────
 func test_pen_start() -> void:
 	_fresh()
-	check_eq(g.coins,999.0,"public starting balance")
+	check_eq(g.coins,200.0,"public starting balance")
 	g.coins = 200
 	check_eq(g.pen_status()["capacity"], 6)
 	check_eq(g.pen_status()["count"], 4)
