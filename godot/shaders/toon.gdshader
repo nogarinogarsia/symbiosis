@@ -32,6 +32,7 @@ uniform bool smooth_light = false;  // true = MeshStandardMaterial처럼 매끈�
 uniform bool use_vertex_color = false;  // glTF COLOR_0 (three vertexColors)
 uniform float tex_saturation = 1.0;  // 웹 world.js softenTexture: 바닥 텍스처 채도·밝기 (sRGB에서)
 uniform float tex_brightness = 1.0;
+uniform float outline_px = 0.0;   // >0: 외곽선 껍데기를 화면에서 최소 이만큼(px) 더 두껍게 (작을 때 끊겨 보이지 않게)
 
 varying float fog_depth;
 
@@ -52,6 +53,13 @@ void vertex() {
 	fog_depth = -mv.z;
 	mv.z += view_bias;
 	POSITION = PROJECTION_MATRIX * mv;
+	if (outline_px > 0.0) {
+		vec3 nv = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec2 d = (PROJECTION_MATRIX * vec4(nv, 0.0)).xy * VIEWPORT_SIZE;
+		if (dot(d, d) > 1e-8) {
+			POSITION.xy -= normalize(d) * outline_px * 2.0 / VIEWPORT_SIZE * POSITION.w;   // 껍데기 노멀이 안쪽을 향함
+		}
+	}
 }
 
 void fragment() {

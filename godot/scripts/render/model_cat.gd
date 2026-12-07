@@ -7,6 +7,7 @@ extends CatModel
 ## CatModel과 같은 tick/react/head 구조라 월드·교배 연출·썸네일이 그대로 씀
 
 const ADULT_PATH := "res://assets/models/newcat4/newcat4.glb"
+const OUTLINE_PX := 0.7   # 작게 보이는 고양이도 외곽선이 끊기지 않게 화면 기준 최소 두께
 const KITTEN_PATH := "res://assets/models/newcat4/newcat4kitten.glb"
 const COAT_DIR := "res://assets/models/newcat4/textures/"
 const MODEL_DIR := "res://assets/models/newcat4/"
@@ -97,6 +98,7 @@ func _build_model(cat: Dictionary) -> void:
 			if mat is ShaderMaterial:
 				mat.set_shader_parameter("use_vertex_color", (mi.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR) != 0)
 				if mat.resource_name == "eye": face_materials.append(mat)
+				if mat.resource_name == "outline": mat.set_shader_parameter("outline_px", OUTLINE_PX)
 			if coat and mat is ShaderMaterial and mat.resource_name == "coat":
 				mat.set_shader_parameter("use_map", true)
 				mat.set_shader_parameter("map", coat)
