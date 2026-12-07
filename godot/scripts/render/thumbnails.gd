@@ -65,7 +65,9 @@ static func studio_materials(model: Node3D, cat: Dictionary = {}) -> void:
 			var src = mi.get_surface_override_material(surface)
 			if not src is ShaderMaterial or src.resource_name == "outline": continue
 			var mat := ShaderMaterial.new()
-			mat.shader = preload("res://shaders/portrait.gdshader")
+			# 월드에서 양면으로 그리는 스킨 부품(선글라스 알·망토·턱받침 등)은 상세보기에서도 양면으로: 한쪽 면이 사라지지 않게
+			var double_sided: bool = src.shader != null and src.shader.code.contains("cull_disabled")
+			mat.shader = preload("res://shaders/portrait_double.gdshader") if double_sided else preload("res://shaders/portrait.gdshader")
 			mat.resource_name = src.resource_name
 			for key in ["albedo", "use_map", "map", "use_vertex_color", "alpha_test"]:
 				var value = src.get_shader_parameter(key)

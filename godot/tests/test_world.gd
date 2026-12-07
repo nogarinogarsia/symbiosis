@@ -292,6 +292,20 @@ func test_cat_body_spacing_allows_small_parts_but_not_body_stacking() -> void:
 	check(world.cat_body_clear(Vector2.ZERO,"one"),"self ignored")
 	holder.free(); world.free()
 
+func test_grandma_tea_front_reaches_neighbor_houses() -> void:
+	var props: Array = MapLayout.current()["props"]
+	var obstacles := []
+	for prop in props:
+		var box = Props.collider(prop)
+		if box != null: obstacles.append(box)
+	var tea: Dictionary = props.filter(func(p): return p["asset"] == "grandma_tea_set")[0]
+	var bounds := {"minX": -40.0, "maxX": 40.0, "minZ": -34.0, "maxZ": 27.0}
+	for start in [Vector2(tea["x"]+1.2, tea["z"]+2.2), Vector2(tea["x"], tea["z"]+2.6)]:
+		for slot in MapLayout.current()["places"]["neighbors"]["slots"]:
+			var path := Navigation.find_path(start, Vector2(slot["x"], slot["z"]+6.0), obstacles, bounds)
+			check(not path.is_empty(), "할머니 다과상 앞에서 이웃집까지 길이 막히지 않음")
+
+
 func test_map_house_names_and_explicit_bench_prompt() -> void:
 	var map := VillageMapView.new()
 	map.npcs = [{"id":"n1","name":"지우"}]

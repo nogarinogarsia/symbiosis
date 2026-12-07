@@ -95,6 +95,11 @@ func _uid() -> String:
 
 
 func add_cat(c: Dictionary) -> Dictionary:
+	# 새 고양이 이름이 기존 고양이와 겹치지 않게 (예: '김치'가 여러 마리 나오던 문제)
+	var taken := {}
+	for other in cats.values():
+		if other["id"] != c["id"]: taken[str(other.get("name",""))] = true
+	c["name"] = CatEngine.unique_name(str(c.get("name","")), taken, str(c.get("seed", c["id"])))
 	cats[c["id"]] = c
 	return c
 

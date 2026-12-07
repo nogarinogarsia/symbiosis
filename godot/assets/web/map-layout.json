@@ -9,7 +9,7 @@
       "gw": 11,
       "gd": 11,
       "house": "red_hip_cottage",
-      "hry": -0.45
+      "hry": 0
     },
     "breed": {
       "x": -16,
@@ -42,7 +42,7 @@
           "x": -12.8,
           "z": -21,
           "house": "red_hip_cottage_2",
-          "ry": 0.35
+          "ry": 0
         },
         {
           "x": 1.5,
@@ -54,19 +54,19 @@
           "x": 19.6,
           "z": -20.5,
           "house": "green_hip_cottage",
-          "ry": -0.35
+          "ry": 0
         },
         {
           "x": -20,
           "z": 2,
           "house": "green_timber_cottage",
-          "ry": 0.45
+          "ry": 0
         },
         {
           "x": -29,
           "z": -21,
           "house": "red_timber_cottage",
-          "ry": 0.3
+          "ry": 0
         }
       ]
     },
@@ -3139,8 +3139,8 @@
     },
     {
       "asset": "log_mossy",
-      "x": -15,
-      "z": 27,
+      "x": -26.6,
+      "z": 23.6,
       "ry": 0.345,
       "s": 1.0
     },

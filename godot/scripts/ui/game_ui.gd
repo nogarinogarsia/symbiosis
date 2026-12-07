@@ -3114,7 +3114,7 @@ func _sell(id: String) -> void:
 	var card := UIKit.box([UIKit.hbox([UIKit.thumb(c,160,64),identity],14)],"#ffffff",UIKit.LINE,14,1,16)
 	modal_width = 380
 	var items := [_modal_title_center("", "사랑방으로 보내기"), card, UIKit.center_label("사랑방으로 이동하고 %d냥을 받아요." % price, 11, UIKit.RED, true),
-		UIKit.pair(UIKit.button("취소", _close_modal, "gray"), UIKit.button("🏷  보내기", func():
+		UIKit.pair(UIKit.button("취소", _close_modal, "gray"), UIKit.button("보내기", func():
 			_close_modal()
 			var p = g.send_to_sarangbang(id)
 			if p == null:
@@ -3134,6 +3134,10 @@ func _sell(id: String) -> void:
 			if B["mother"] == id:
 				B["mother"] = null
 			render(), "peach"))]
+	# 보내기 버튼이 취소 버튼과 같은 높이로, 아래 물결 테두리에 닿지 않게 여백
+	var bottom_gap := Control.new()
+	bottom_gap.custom_minimum_size.y = 6
+	items.append(bottom_gap)
 	_open_modal(items)
 
 

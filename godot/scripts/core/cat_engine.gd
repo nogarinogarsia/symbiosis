@@ -84,6 +84,16 @@ static func random_name(rng: Rng) -> String:
 	return rng.pick(NAMES)
 
 
+## 이미 마을에 있는 이름이면 아직 안 쓴 이름으로 바꿈(같은 seed면 같은 결과). 다 쓰였으면 숫자를 붙임
+static func unique_name(current: String, taken: Dictionary, seed_value: String) -> String:
+	if not taken.has(current): return current
+	var free := NAMES.filter(func(n): return not taken.has(n))
+	if not free.is_empty(): return Rng.new(seed_value + ":name").pick(free)
+	var n := 2
+	while taken.has("%s %d" % [current, n]): n += 1
+	return "%s %d" % [current, n]
+
+
 static func new_id() -> String:
 	var id := "c" + String.num_int64(int(Time.get_unix_time_from_system() * 1000), 36) + String.num_int64(_id_counter, 36)
 	_id_counter += 1
