@@ -128,12 +128,10 @@ func _render() -> void:
 	if cat == null: return
 	var logo := TextureRect.new()
 	var original := AtlasTexture.new()
-	original.atlas = load("res://assets/ui/reference/logo-approved.png")
-	original.region = Rect2(180,110,1428,681)
+	original.atlas = load(GameUI.LOGO_PATH)
+	var k: float = original.atlas.get_width() / 1813.0   # 피그마 로고 프레임(1813×868) 기준 영역
+	original.region = Rect2(180 * k, 110 * k, 1428 * k, 681 * k)
 	logo.texture = original
-	var logo_material := ShaderMaterial.new()
-	logo_material.shader = preload("res://shaders/approved_logo.gdshader")
-	logo.material = logo_material
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE

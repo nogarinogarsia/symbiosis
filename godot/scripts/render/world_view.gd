@@ -771,6 +771,14 @@ func _build_garden_pen(id: String, cx: float, cz: float, title: String, key: Str
 	var tri = _house_triangles(house_obj)
 	var surface := _sample_surface(tri, cx, cz, w, d, by)
 	var cat_obstacles := _sample_walls(tri, by)
+	# 플레이어도 집 벽을 못 뚫게: 고양이용 벽 조각을 충돌체에 (펜을 다시 지을 때 obstacles로 함께 지워짐)
+	var wall_seen := {}
+	for o in cat_obstacles:
+		var wall_key := "%d:%d" % [roundi(o[0] * 8.0), roundi(o[2] * 8.0)]
+		if wall_seen.has(wall_key): continue
+		wall_seen[wall_key] = true
+		colliders.append(o)
+		obstacles.append(o)
 	var pen := {"id": id, "cx": cx, "cz": cz, "w": w, "d": d, "group": g, "obstacles": obstacles, "garden": true, "surface": surface,
 		"catObstacles": cat_obstacles, "baseY": by, "minX": x0 + 1.4, "maxX": x1 - 1.4, "minZ": house_back + 0.9, "maxZ": z1 - 1.4,
 		"gate": Vector2(cx, z1), "litterPos": Vector2(x1 - 2.6, z1 - 1.9)}

@@ -22,7 +22,7 @@ for name in sorted(export_names):
     if os.path.isfile(source):
         shutil.copy2(source, os.path.join(dst, name))
 here = os.path.dirname(os.path.abspath(__file__))
-shutil.copy2(os.path.join(here, "..", "assets", "ui", "logo.svg"), os.path.join(dst, "logo.svg"))
+shutil.copy2(os.path.join(here, "..", "assets", "ui", "logo.png"), os.path.join(dst, "logo.png"))
 
 # GitHub Pages 파일 하나 100MB 제한: .pck를 95MB씩 나눔 (shell.html이 받아서 합침)
 CHUNK = 95 * 1000 * 1000

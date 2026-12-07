@@ -15,7 +15,7 @@ for name in ["index.html", "index.js", "index.wasm", "index.pck", "index.png",
              "index.audio.position.worklet.js"]:
     if (source / name).is_file():
         shutil.copy2(source / name, destination / name)
-shutil.copy2(pathlib.Path(__file__).resolve().parents[1] / "assets/ui/logo.svg", destination / "logo.svg")
+shutil.copy2(pathlib.Path(__file__).resolve().parents[1] / "assets/ui/logo.png", destination / "logo.png")
 html = (source / "index.html").read_text(encoding="utf-8")
 marker = "<script>\n// 모바일 링크"
 assert marker in html, "Custom shell marker missing"

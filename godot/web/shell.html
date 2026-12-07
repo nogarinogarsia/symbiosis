@@ -50,7 +50,7 @@ body.phone-frame #frame {
 		<div id="frame">
 			<canvas id="canvas">이 브라우저는 canvas를 지원하지 않아요.</canvas>
 			<div id="status">
-				<img id="status-logo" src="logo.svg" alt="MEOW VILLAGE">
+				<img id="status-logo" src="logo.png" alt="MEOW VILLAGE">
 				<div id="status-bar"><div id="status-fill"></div></div>
 				<div id="status-text">마을을 준비하고 있어요…</div>
 				<div id="status-notice"></div>
@@ -64,7 +64,7 @@ window.NYANG_MOBILE = window.NYANG_MOBILE || /[?&]mobile=1/.test(location.search
 window.NYANG_BASE = window.NYANG_BASE || '';
 (function () {
 	const logo = document.getElementById('status-logo');
-	logo.src = window.NYANG_BASE + 'logo.svg';
+	logo.src = window.NYANG_BASE + 'logo.png';
 	const small = Math.min(window.innerWidth, window.innerHeight) < 600 || ('ontouchstart' in window && window.innerWidth < 900);
 	window.NYANG_RENDER_DPR = Math.min(window.devicePixelRatio || 1, (small || window.NYANG_MOBILE) ? 1.5 : 2);
 	window.NYANG_FRAMED = window.NYANG_MOBILE && !small;

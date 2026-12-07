@@ -9,7 +9,7 @@ extends Control
 
 const REF_LANDSCAPE := Vector2(1040, 585)
 const REF_PORTRAIT_W := 420.0
-const LOGO_PATH := "res://assets/ui/logo.svg"
+const LOGO_PATH := "res://assets/ui/logo.png"
 const STICK := 92.0
 const KNOB := 38.0
 
