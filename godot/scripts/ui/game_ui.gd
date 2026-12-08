@@ -650,7 +650,7 @@ func _build_layout() -> void:
 	watching_pill.add_theme_stylebox_override("panel", UIKit.dark_style(99, Vector4(12, 4, 16, 4)))
 	watching_label = UIKit.label("", 13, UIKit.INK, true, false)
 	watching_label.add_theme_font_size_override("font_size", 13)
-	watching_pill.add_child(UIKit.hbox([UIKit.icon("eye", 16, UIKit.GREEN_INK), watching_label], 6))
+	watching_pill.add_child(UIKit.hbox([watching_label], 6))
 	watching_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	watching_pill.visible = false
 	add_child(watching_pill)
@@ -662,7 +662,7 @@ func _build_layout() -> void:
 	journey_bar.add_theme_stylebox_override("panel", UIKit.dark_style(99, Vector4(16, 4, 5, 4)))
 	journey_label = UIKit.label("", 13, UIKit.INK, true, false)
 	var jx := UIKit.icon_button("close", func(): world.cancel_journey(), 24, UIKit.ROW, UIKit.INK)
-	journey_bar.add_child(UIKit.hbox([UIKit.icon("pin", 16, UIKit.GREEN_INK), journey_label, jx], 8))
+	journey_bar.add_child(UIKit.hbox([journey_label, jx], 8))
 	journey_bar.visible = false
 	add_child(journey_bar)
 
@@ -2675,6 +2675,9 @@ func _npc_index(npc_id) -> int:
 	return 0
 
 
+## 이웃 이름표 아래 한마디 (이웃 id → 글)
+const NPC_STATUS := {"n1": "진짜 너무너무 자고 싶다...", "n2": "침대밖은 위험해", "n3": "와 종강!", "n4": "다들 종강하시고 좋은 연말되세요"}
+
 func _npc_view() -> void:
 	panel_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var n: Dictionary = g.npcs[_npc_index(U["npc"])] if U["npc"] != null else g.npcs[0]
@@ -2692,6 +2695,14 @@ func _npc_view() -> void:
 		label_node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label_node.tooltip_text = n["name"]
 	var talk := UIKit.vbox([name_pill],5)
+	var status: String = NPC_STATUS.get(nid, "")
+	if status != "":
+		# 이웃 한마디: 이름표 아래 작게
+		var status_label := UIKit.label(status, 12, UIKit.INK2, false, true)
+		var status_box := MarginContainer.new()
+		status_box.add_theme_constant_override("margin_left", 10)
+		status_box.add_child(status_label)
+		talk.add_child(status_box)
 	talk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	talk.alignment = BoxContainer.ALIGNMENT_CENTER
 	panel_head.add_child(UIKit.hbox([face, talk], 10))
@@ -2704,7 +2715,11 @@ func _npc_view() -> void:
 			continue
 		var cid: String = id
 		cards.append(_card(c, {"compact": true, "display": 84 if narrow else 82, "padding":8, "sel": cid == U["npcSel"], "recommended": cid == recommended_cat and n["id"] == recommended_owner, "on": func(): U["npcSel"] = cid; render()}))
-	var cat_list := UIKit.box([UIKit.label("%s의 고양이" % n["name"], 11, UIKit.INK2, true), UIKit.grid_cols(cards,2,12)], UIKit.PANEL_2, UIKit.PANEL_2, 14, 0, 8 if narrow else 5)
+	var owner_label := MarginContainer.new()   # 테두리에서 조금 떨어지게
+	owner_label.add_theme_constant_override("margin_left", 6)
+	owner_label.add_theme_constant_override("margin_top", 3)
+	owner_label.add_child(UIKit.label("%s의 고양이" % n["name"], 11, UIKit.INK2, true))
+	var cat_list := UIKit.box([owner_label, UIKit.grid_cols(cards,2,12)], UIKit.PANEL_2, UIKit.PANEL_2, 14, 0, 8 if narrow else 5)
 	cat_list.name = "NeighborCats"
 	panel_body.add_child(cat_list)
 	var sel = g.cat(U["npcSel"]) if U["npcSel"] != null else null
@@ -3559,7 +3574,7 @@ func _update_location_menus() -> void:
 		var parts := UIKit.split_icon(PLACE_BTN[here])
 		var nm: String = parts[1] if here != "npc" else _place_short("npc:" + str(U["npc"] if U["npc"] != null else g.npcs[0]["id"]))
 		place_btn.text = "%s %s" % [nm, "방문하기" if here == "npc" else "열기"]
-		place_btn.icon = UIKit.icon_tex(parts[0]) if parts[0] != "" else null
+		place_btn.icon = null   # 아래 안내 알약에는 그림 없이 글자만
 		place_num.text = "%02d" % {"board":5,"breed": 1, "shop": 2, "dex": 3, "npc": 4}[here]
 		place_name.text = _place_short(here if here != "npc" else ("npc:" + str(U["npc"] if U["npc"] != null else g.npcs[0]["id"])))
 	place_stamp.visible = false   # 장소 이름은 아래 안내 말풍선에 (화면을 덜 복잡하게)

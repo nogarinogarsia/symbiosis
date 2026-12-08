@@ -5,6 +5,7 @@ extends Node3D
 ## hooks: on_pen_anchor(dict), on_zone(id, clicked), on_location(zones), on_journey(id), on_cat(id), on_focus(id), on_clean(id), on_cat_hold(phase lift|carry|drop, id)
 
 const CAT_SCALE := 0.7
+const CAT_SPACING := 0.9   # 고양이 중심 사이 최소 거리 (예전 0.68은 몸이 많이 겹쳤다)
 ## 집사 이동 속도(게임 단위/초). 예전 6.2 → Blender 캐릭터 걷기 동작과 어울리게 줄임
 const PLAYER_SPEED := 3.8
 const LAWN := 0.0   # 둥근 마당 잔디 바닥 두께 (0 = 바닥 없음, 마을 잔디 그대로)
@@ -460,6 +461,7 @@ func _load_props(props: Array) -> void:
 			object.set_meta("zoneId","board")
 			clickables.append(object)
 	ambient.set_props(prop_objects)
+	_bake_pen_tops()
 
 
 ## 에셋 높이: 지형 높이 + 마당 잔디 두께. 축대·계단은 경계에 걸치므로 아래층 높이에 세움
@@ -1047,6 +1049,58 @@ func _build_litter_tray() -> void:
 	litter_tray = tray
 	litter_piles = ToonMat.group()
 	tray.add_child(litter_piles)
+	_bake_pen_tops()
+
+
+## 우리집 마당의 디딤돌·화장실 윗면을 높이표에 더한다: 고양이·집사가 파묻히지 않고 위로 밟고 지나가게
+func _bake_pen_tops() -> void:
+	if not pens.has("mine"): return
+	var pen: Dictionary = pens["mine"]
+	var surf = pen.get("surface")
+	if surf == null: return
+	if not surf.has("base"): surf["base"] = surf["data"].duplicate()
+	var data: PackedFloat32Array = surf["base"].duplicate()
+	var nodes := []
+	if is_instance_valid(litter_tray): nodes.append(litter_tray)
+	for o in prop_objects:
+		if not is_instance_valid(o): continue
+		var item: Dictionary = o.get_meta("prop", {})
+		if "stepping_stone" in str(item.get("asset", "")) and absf(o.position.x - pen["cx"]) < pen["w"] / 2 and absf(o.position.z - pen["cz"]) < pen["d"] / 2:
+			nodes.append(o)
+	var by: float = pen.get("baseY", 0.0)
+	for node in nodes:
+		var faces := PackedVector3Array()
+		for mi in node.find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh == null: continue
+			var xf: Transform3D = mi.global_transform
+			for v in mi.mesh.get_faces(): faces.append(xf * v)
+		if faces.is_empty(): continue
+		var box := AABB(faces[0], Vector3.ZERO)
+		for v in faces: box = box.expand(v)
+		var tm := TriangleMesh.new()
+		tm.create_from_faces(faces)
+		for i in surf["nx"]:
+			var x: float = surf["x0"] + i * surf["step"]
+			if x < box.position.x or x > box.end.x: continue
+			for k in surf["nz"]:
+				var z: float = surf["z0"] + k * surf["step"]
+				if z < box.position.z or z > box.end.z: continue
+				var hit: Dictionary = tm.intersect_segment(Vector3(x, box.end.y + 0.1, z), Vector3(x, box.position.y - 0.1, z))
+				if hit.is_empty(): continue
+				var hy: float = hit["position"].y - by
+				var idx: int = i * surf["nz"] + k
+				if hy > data[idx] and hy < 1.2: data[idx] = hy
+	surf["data"] = data
+
+
+## 집사 발 높이: 지형 + (우리집 마당 안이면) 디딤돌·화장실·집 바닥 같은 윗면
+func walk_y(x: float, z: float) -> float:
+	var y := T(x, z)
+	if pens.has("mine"):
+		var pen: Dictionary = pens["mine"]
+		var top := _surface_y(pen, x, z)
+		if top > LAWN + 0.01: y = maxf(y, pen.get("baseY", 0.0) + top)
+	return y
 
 
 func sync_litter(state: Dictionary) -> void:
@@ -1588,11 +1642,11 @@ func key_of(c: Dictionary) -> String:
 
 
 func cat_body_clear(point: Vector2, except_id := "") -> bool:
-	# Body spacing permits ears/tails to overlap without stacking torsos.
+	# 고양이끼리는 코끝 정도만 살짝 닿게: 몸통이 겹치지 않는 거리
 	for other in cat_objs.values():
 		if other["id"] == except_id: continue
 		var h: Node3D = other["holder"]
-		if point.distance_squared_to(Vector2(h.position.x,h.position.z)) < .68*.68: return false
+		if point.distance_squared_to(Vector2(h.position.x,h.position.z)) < CAT_SPACING*CAT_SPACING: return false
 	return true
 
 
@@ -1834,7 +1888,7 @@ func _move_player(dt: float, t: float) -> void:
 		_try_move(dx * spd, 0)
 		_try_move(0, dz * spd)
 		if activities.seated: activities.update_seated(dt); return
-		p.position.y = T(p.position.x, p.position.z)   # 계단·층 높이 따라가기
+		p.position.y = walk_y(p.position.x, p.position.z)   # 계단·층 높이, 디딤돌·화장실 윗면 따라가기
 		var ang := atan2(dx, dz)
 		var da := ang - p.rotation.y
 		da = atan2(sin(da), cos(da))
