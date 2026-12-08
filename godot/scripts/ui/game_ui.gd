@@ -445,6 +445,7 @@ func _toggle_dev_panel() -> void:
 	col.add_child(UIKit.label("DEV", 14, UIKit.INK, true, false))
 	col.add_child(UIKit.button("교배 리셋", _dev_action.bind("breed"), "leaf", true))
 	col.add_child(UIKit.button("돈 99999", _dev_action.bind("coins"), "leaf", true))
+	col.add_child(UIKit.button("돈 없애기", _dev_action.bind("nocoins"), "leaf", true))
 	col.add_child(UIKit.button("모두 성체로", _dev_action.bind("grow"), "leaf", true))
 	col.add_child(UIKit.button("우리 +5", _dev_action.bind("pen"), "leaf", true))
 	dev_panel.add_child(col)
@@ -457,6 +458,7 @@ func _dev_action(kind: String) -> void:
 	match kind:
 		"breed": g.dev_reset_breeding()
 		"coins": g.dev_set_coins(99999)
+		"nocoins": g.dev_set_coins(0)
 		"pen": g.dev_add_pen(5)
 		"grow":
 			for c in g.dev_grow_all():
@@ -556,6 +558,13 @@ func _build_layout() -> void:
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		pen_button.add_theme_color_override(k, Color(UIKit.INK))
 	pen_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# 이름 앞 나뭇잎: 글자와 위아래 가운데 맞춤
+	pen_button.icon = UIKit.icon_tex("leaf_fill")   # 속이 채워진 초록 나뭇잎
+	pen_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+	pen_button.add_theme_constant_override("icon_max_width", 13)
+	pen_button.add_theme_constant_override("h_separation", 4)
+	for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+		pen_button.add_theme_color_override(k, Color.WHITE)
 	pen_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	pen_button.pressed.connect(func(): _toggle_pop("pen"))
 	pen_button.visible = false
@@ -2152,6 +2161,21 @@ func _breed_view() -> void:
 		panel_body.add_child(UIKit.center_label("함께할 수 있는 고양이가 없어요.", 11, UIKit.INK2))
 	else:
 		panel_body.add_child(_fixed_parent_grid(cards))
+	if B["src"] == "shop" and neighbor == "":
+		# 맨 아래: 사랑방 고양이를 모두 보내고 새 고양이로 채우기
+		panel_body.add_child(UIKit.button("새로 불러오기 · %d냥" % GameState.SHOP_REROLL_COST, func():
+			var err := g.reroll_shop()
+			if err != "":
+				toast(err)
+				return
+			for key in ["father", "mother"]:
+				if B[key] != null and g.cat(B[key]) == null: B[key] = null
+			audio.play("buy")
+			_sync_world()
+			# 새 고양이들은 맨 위부터 보이게
+			panel_scroll.scroll_vertical = 0
+			saved_scrolls[_scroll_key()] = 0
+			render(), "sage"))
 
 
 
@@ -2299,15 +2323,21 @@ func _open_owned_first() -> void:
 
 
 func _show_full_notice() -> void:
+	# 집 관리 팝업(○○의 집)과 같은 배치: 제목 / 단계·마릿수 / 다음 정원·비용 / 집 확장 / 내 고양이
 	var pen := g.pen_status()
 	modal_width = 340
-	var cap := PanelContainer.new()
-	cap.add_theme_stylebox_override("panel", UIKit.sb("#ffffff", 99, 1, UIKit.LINE, Vector4(14, 3, 14, 3)))
-	cap.add_child(UIKit.label("%d/%d마리" % [pen["count"], pen["capacity"]], 14, UIKit.INK, true, false))
-	cap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_open_modal([UIKit.illustration("cottage-pen",132,94), UIKit.center_label("빈자리가 없어요", 16, UIKit.INK, true), cap,
-		UIKit.button("집 확장", func(): _close_modal(); _act("upgradepen"), "leaf", false, pen["next"] == null),
-		UIKit.button("🐱  내 고양이", _open_owned_first, "gray")])
+	_modal_head(NO_ICON, g.player_display_name()+"의 집")   # 제목은 닫기 버튼과 같은 줄에
+	var level_badge := UIKit.badge("Lv.%d" % pen["level"],UIKit.GREEN)
+	level_badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var items: Array = [UIKit.vbox([level_badge,UIKit.center_label("%d / %d마리" % [pen["count"],pen["capacity"]],20,UIKit.INK,true),UIKit.center_label("빈자리가 없어요",12,"#c0603f",true)],6)]
+	if pen["next"] != null:
+		var next: Dictionary = pen["next"]
+		items.append(UIKit.box([UIKit.info_row("sprout","다음 정원","%d마리" % next["capacity"],12),UIKit.info_row("coin","확장 비용","%s냥" % _comma(next["cost"]),12)],UIKit.PANEL_2,UIKit.PANEL_2,14,0,10))
+		items.append(UIKit.button("집 확장",func(): _close_modal(); _act("upgradepen"),"leaf"))
+	else:
+		items.append(UIKit.center_label("최대 확장",14,UIKit.GREEN_INK,true))
+	items.append(UIKit.button("내 고양이",_open_owned_first,"pale"))
+	_open_modal(items)
 
 
 func _start_breed_challenge(retry := false) -> void:
@@ -3503,7 +3533,7 @@ func _goto_tab(t: String) -> void:
 	_open_panel(t)
 
 
-const PLACE_BTN := {"board":"📌 게시판","breed": "💞 사랑방", "shop": "🏪 사랑방", "dex": "📖 도감", "npc": "🏘 이웃"}
+const PLACE_BTN := {"board":"게시판","breed": "💞 사랑방", "shop": "🏪 사랑방", "dex": "📖 도감", "npc": "🏘 이웃"}
 
 
 func _update_location_menus() -> void:

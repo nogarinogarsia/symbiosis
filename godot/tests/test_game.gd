@@ -113,7 +113,7 @@ func test_shop_guarantees_three_actual_designs() -> void:
 	var designs := {}
 	for c in g.shop_cats(): designs[GameState.shop_design_key(c)] = true
 	check(designs.size()>=3,"Three coat designs in the actual list, including old saves")
-	check_eq(g.shop.size(),Params.SHOP_SIZE)
+	check_eq(g.shop.size(),Params.SHOP_SIZE*2)
 	check(g.shop.has(first),"First existing representative is preserved")
 	check_eq(g.mine,owned)
 	check_eq(g.coins,before_coins)

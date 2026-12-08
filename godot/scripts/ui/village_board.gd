@@ -98,10 +98,12 @@ func _render() -> void:
 	top.add_theme_constant_override("separation",10)
 	add_child(top)
 	if ballot_open:
-		top.add_child(UIKit.button("순위로" if selected_cat != "" else "포스터로",func():
+		var back := UIKit.icon_button("back",func():
 			if selected_cat != "": selected_cat = ""
 			else: ballot_open = false; picking = false
-			_render(),"pale",true))
+			_render(),40,UIKit.CREAM,UIKit.INK)
+		back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(back)
 	var label := UIKit.label("인기 고양이 투표" if ballot_open else "마을 게시판",21 if mobile else 24,"#fff5dc",true,false)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(label)

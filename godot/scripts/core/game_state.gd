@@ -195,10 +195,40 @@ func new_game() -> void:
 	save()
 
 
+const SHOP_REROLL_COST := 5
+
+## 사랑방 새로 불러오기: 냥을 내고, 지금 있는 사랑방 고양이(손님 제외)를 보내고 새 고양이로 채운다
+func reroll_shop() -> String:
+	if coins < SHOP_REROLL_COST: return "냥이 부족해요"
+	coins -= SHOP_REROLL_COST
+	var keep := shop.filter(func(id): return cats.has(id) and bool(cats[id].get("sarangbangGuest", false)))
+	for id in shop:
+		if keep.has(id) or mine.has(id): continue
+		var owned := false
+		for n in npcs:
+			if n["cats"].has(id): owned = true
+		if not owned: cats.erase(id)
+	shop = keep
+	refill_shop()
+	save()
+	return ""
+
+
 func refill_shop() -> void:
 	shop = shop.filter(func(id): return cats.has(id))
-	while shop.size() < Params.SHOP_SIZE:
-		shop.append(make_founder("shop")["id"])
+	# 수컷·암컷 각각 정해진 마릿수로 (남는 자리는 줄이고 손님 고양이는 남긴다) — 새로 불러와도 늘 9마리씩
+	for sex in ["M", "F"]:
+		var mine_sex := shop.filter(func(id): return cats[id]["sex"] == sex)
+		var i := mine_sex.size() - 1
+		while mine_sex.size() > Params.SHOP_SIZE and i >= 0:
+			if not bool(cats[mine_sex[i]].get("sarangbangGuest", false)):
+				shop.erase(mine_sex[i])
+				mine_sex.remove_at(i)
+			i -= 1
+		while mine_sex.size() < Params.SHOP_SIZE:
+			var id: String = make_founder("shop", {"sex": sex})["id"]
+			shop.append(id)
+			mine_sex.append(id)
 	ensure_shop_variety()
 
 
@@ -218,7 +248,7 @@ func ensure_shop_variety() -> void:
 		var candidate: Dictionary = {}
 		var source: Dictionary = cat(shop[duplicates.back()])
 		for attempt in 24:
-			candidate = CatEngine.create_founder("shop-variety-"+source["seed"]+str(attempt),{"birthTime":source["birthTime"]})
+			candidate = CatEngine.create_founder("shop-variety-"+source["seed"]+str(attempt),{"birthTime":source["birthTime"],"sex":source["sex"]})
 			candidate["id"] = "variety-"+str(source["id"]).sha256_text().left(20)
 			if not seen.has(shop_design_key(candidate)): break
 		if seen.has(shop_design_key(candidate)):
