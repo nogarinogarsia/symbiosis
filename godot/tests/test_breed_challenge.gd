@@ -220,22 +220,18 @@ func test_rarer_cats_chain_longer_combos() -> void:
 	check(longest[2] >= 2,"rare chains two skills (got %d)"%longest[2])
 
 
-func test_neighbors_show_every_grade_as_male_and_female_pair() -> void:
+func test_every_neighbor_has_every_grade() -> void:
 	var g := GameState.new(GameState.MemoryStorage.new())
 	g.new_game()
 	for round in 2:
 		var seen := {}
 		for i in g.npcs.size():
 			var list: Array = g.npcs[i]["cats"]
-			check(list.size() >= 4, "neighbor keeps four cats")
-			check_eq([g.cat(list[0])["grade"], g.cat(list[0])["sex"]], [i, "M"])
-			check_eq([g.cat(list[1])["grade"], g.cat(list[1])["sex"]], [i, "F"])
+			check_eq(list.map(func(id): return g.cat(id)["grade"]), [0,1,2,3,4], "neighbor %d has every grade" % i)
 			for id in list: seen["%d%s" % [g.cat(id)["grade"], g.cat(id)["sex"]]] = true
 		for grade in 5:
 			for sex in ["M", "F"]: check(seen.has("%d%s" % [grade, sex]), "grade %d %s is in the village" % [grade, sex])
-		# 옛 저장: 이웃 고양이를 무작위로 바꾼 뒤 불러오면 다시 등급 쌍을 갖춘다
-		for n in g.npcs:
-			for k in n["cats"].size(): n["cats"][k] = g.make_founder("old")["id"]
 		var old := g.snapshot().duplicate(true)
-		old.erase("npcGradePairs")
+		old.erase("npcAllGrades")
+		for n in old["npcs"]: n["cats"] = n["cats"].slice(0, 2)
 		check_eq(g.import_save(JSON.stringify(old)), "", "old save loads")

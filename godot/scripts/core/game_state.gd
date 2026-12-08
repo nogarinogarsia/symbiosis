@@ -131,25 +131,25 @@ func make_graded_founder(prefix: String, grade: int, sex: String) -> Dictionary:
 	return add_cat(c)
 
 
-## 이웃 i는 등급 i의 수컷·암컷 한 쌍을 맨 앞에 둔다 → 마을에서 모든 등급의 암수를 볼 수 있다
-func ensure_npc_grade_pairs() -> void:
-	for i in mini(npcs.size(), Genetics.GRADE_ORDER.size()):
+## 이웃마다 커먼~미시컬 모든 등급의 고양이를 한 마리씩 둔다.
+## 성별은 이웃마다 엇갈려서 마을 전체로는 등급마다 수컷·암컷이 모두 있다.
+static func npc_grade_sex(npc_index: int, grade: int) -> String:
+	return "M" if (npc_index + grade) % 2 == 0 else "F"
+
+
+func ensure_npc_all_grades() -> void:
+	for i in npcs.size():
 		var list: Array = npcs[i]["cats"]
-		for slot in 2:
-			var sex := "M" if slot == 0 else "F"
-			var ok := func(id): return cats.has(id) and int(cats[id]["grade"]) == i and cats[id]["sex"] == sex
-			if slot < list.size() and ok.call(list[slot]): continue
-			var found := -1
-			for j in range(slot + 1, list.size()):
-				if ok.call(list[j]): found = j; break
-			if found >= 0:
-				var tmp = list[slot]
-				list[slot] = list[found]
-				list[found] = tmp
-			elif slot < list.size():
-				list[slot] = make_graded_founder("npc" + npcs[i]["id"], i, sex)["id"]
-			else:
-				list.append(make_graded_founder("npc" + npcs[i]["id"], i, sex)["id"])
+		var out := []
+		for grade in Genetics.GRADE_ORDER.size():
+			var sex := npc_grade_sex(i, grade)
+			var pick := ""
+			for id in list:
+				if id in out or not cats.has(id): continue
+				if int(cats[id]["grade"]) == grade and cats[id]["sex"] == sex: pick = id; break
+			if pick == "": pick = make_graded_founder("npc" + npcs[i]["id"], grade, sex)["id"]
+			out.append(pick)
+		npcs[i]["cats"] = out
 
 
 func new_game() -> void:
@@ -181,11 +181,8 @@ func new_game() -> void:
 	for n in NPC_DEF:
 		var entry: Dictionary = n.duplicate()
 		var ids := []
-		var grade := npcs.size() % Genetics.GRADE_ORDER.size()
-		ids.append(make_graded_founder("npc" + n["id"], grade, "M")["id"])
-		ids.append(make_graded_founder("npc" + n["id"], grade, "F")["id"])
-		for i in 2:
-			ids.append(make_founder("npc" + n["id"])["id"])
+		for grade in Genetics.GRADE_ORDER.size():
+			ids.append(make_graded_founder("npc" + n["id"], grade, npc_grade_sex(npcs.size(), grade))["id"])
 		entry["cats"] = ids
 		npcs.append(entry)
 	save()
@@ -258,7 +255,7 @@ func save() -> bool:
 func snapshot() -> Dictionary:
 	return {"playerName":player_name,"coins": coins, "incomeRemainder": income_remainder, "penLevel": pen_level, "penBonus": pen_bonus, "cats": cats, "mine": mine, "shop": shop,
 		"npcs": npcs, "dex": dex, "lastCollect": last_collect, "shopRefreshAt": shop_refresh_at, "offset": offset, "seq": seq,
-		"villageBallot": village_ballot, "log": event_log, "version": 2, "npcGradePairs": true, "exhibition": Params.exhibition, "savedAt": clock.call()}
+		"villageBallot": village_ballot, "log": event_log, "version": 2, "npcAllGrades": true, "exhibition": Params.exhibition, "savedAt": clock.call()}
 
 
 func export_save() -> String:
@@ -350,7 +347,7 @@ func import_save(raw) -> String:
 	for neighbor in npcs:
 		while neighbor["cats"].size()<4:
 			neighbor["cats"].append(make_founder("npc"+neighbor["id"],{})["id"])
-	if not bool(data.get("npcGradePairs", false)): ensure_npc_grade_pairs()
+	if not bool(data.get("npcAllGrades", false)): ensure_npc_all_grades()
 	load_issue = null
 	ensure_shop_variety()
 	save()
