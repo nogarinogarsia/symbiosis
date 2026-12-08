@@ -335,7 +335,6 @@ const SPLAT_MIN := Vector2(-45.0, -40.0)
 const SPLAT_MAX := Vector2(45.0, 35.0)
 const SPLAT_PPM := 6
 const SPLAT_FEATHER := 0.9   # 길 가장자리 바깥으로 값이 0까지 떨어지는 거리(칸)
-const SPLAT_WIGGLE := 0.32   # 길 중심선이 옆으로 흔들리는 폭(칸)
 var splat_on := false
 
 
@@ -388,8 +387,7 @@ func _road_mask(roads: Array, plazas: Array) -> ImageTexture:
 				var k := iz * W + ix
 				if v > buf[k]:
 					buf[k] = v
-	for road_index in roads.size():
-		var road: Dictionary = roads[road_index]
+	for road in roads:
 		var pts := []
 		for p in road["pts"]:
 			pts.append(Vector3(p[0], 0, p[1]))
@@ -397,24 +395,12 @@ func _road_mask(roads: Array, plazas: Array) -> ImageTexture:
 			continue
 		var curve := ThreeGeo.CatmullRom.new(pts)
 		var lens: Array = curve._lengths()
-		var total: float = lens[lens.size() - 1]
 		var w: float = road["w"]
 		var step := 1.0 / SPLAT_PPM   # 픽셀 간격마다 찍어야 띠가 매끈함
-		var n := maxi(2, ceili(total / step))
-		var ph := road_index * 1.7   # 길마다 다른 위상
+		var n := maxi(2, ceili(lens[lens.size() - 1] / step))
 		for i in n + 1:
-			var u := float(i) / n
-			var p := curve.get_point_at(u)
-			var t := curve.get_tangent_at(u)
-			var s := u * total   # 길을 따라 간 거리
-			# 실제 길처럼 살짝 구불구불: 중심선을 옆으로 흔들고(긴 파동 + 짧은 파동), 폭도 조금씩 달라지게.
-			# 끝(다른 길과 만나는 곳)에서는 흔들림을 줄여 이음이 어긋나지 않게 함.
-			var ease := clampf(minf(s, total - s) / 2.0, 0.0, 1.0)
-			var off := (SPLAT_WIGGLE * sin(s / 2.6 + ph) + SPLAT_WIGGLE * 0.5 * sin(s / 1.15 + ph * 2.3)) * ease
-			var wf := 1.0 + 0.14 * sin(s / 1.9 + ph * 3.1) * ease
-			var cx := p.x - t.z * off
-			var cz := p.z + t.x * off
-			stamp.call(cx, cz, w * wf / 2 - 0.15, w * wf / 2 + SPLAT_FEATHER)
+			var p := curve.get_point_at(float(i) / n)
+			stamp.call(p.x, p.z, w / 2 - 0.15, w / 2 + SPLAT_FEATHER)
 	for q in plazas:
 		if q["kind"] == "stone":   # 돌바닥 둘레의 흙 테두리 (예전 1.2칸 흙 고리)
 			stamp.call(q["x"], q["z"], q["r"] + 1.0, q["r"] + 1.2 + SPLAT_FEATHER)
