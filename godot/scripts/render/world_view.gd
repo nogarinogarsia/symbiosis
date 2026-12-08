@@ -1202,7 +1202,35 @@ func handle_key(event: InputEventKey) -> bool:
 	return true
 
 
+## 우클릭: 누른 땅으로 걸어감 (누른 채 끌면 목적지를 계속 바꿈)
+func _right_move(screen: Vector2) -> void:
+	if not enabled or held_cat != "": return
+	var gp = _ground_hit(camera.project_ray_origin(screen), camera.project_ray_normal(screen))
+	if gp == null or absf(gp.x) > ground_size.x / 2 or absf(gp.z) > ground_size.y / 2: return
+	stop_watching()
+	cancel_journey()
+	set_route(Vector2(gp.x, gp.z))
+	if fx and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and _right_fx_at.distance_to(screen) > 40:
+		_right_fx_at = screen
+		fx.click_ripple(Vector2(gp.x, gp.z))
+
+
+var _right_fx_at := Vector2(-999, -999)
+var _right_route_at := Vector2(-999, -999)
+
+
 func handle_pointer(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		if event.pressed:
+			_right_fx_at = Vector2(-999, -999)
+			_right_route_at = event.position
+			_right_move(event.position)
+		return
+	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_RIGHT):
+		if _right_route_at.distance_to(event.position) > 14:
+			_right_route_at = event.position
+			_right_move(event.position)
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_down = event.position

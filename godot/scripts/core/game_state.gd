@@ -15,6 +15,7 @@ var storage: Storage
 var coins: float = 0
 var income_remainder: float = 0
 var pen_level: int = 1
+var pen_bonus: int = 0   # 개발자 패널에서 늘린 정원
 var player_name := ""
 var cats: Dictionary = {}
 var mine: Array = []
@@ -110,6 +111,47 @@ func make_founder(prefix: String, opts: Dictionary = {}) -> Dictionary:
 	return add_cat(CatEngine.create_founder("%s-%s" % [prefix, _uid()], o))
 
 
+## 이웃 고양이: 원하는 등급·성별이 나올 때까지 씨앗을 바꿔 가며 만든다
+func make_graded_founder(prefix: String, grade: int, sex: String) -> Dictionary:
+	var base := "%s-%s" % [prefix, _uid()]
+	var c := {}
+	for attempt in 400:
+		c = CatEngine.create_founder("%s-%d" % [base, attempt], {"sex": sex, "birthTime": now() - 2 * Params.growth_ms()})
+		if int(c["grade"]) == grade or grade >= 4: break
+	var rng := Rng.new(base)
+	if grade >= 4:   # 미시컬은 특별 고양이
+		c["special"] = rng.pick(CatEngine.SPECIAL_KEYS)
+	elif int(c["grade"]) != grade:
+		# 드문 등급은 무작위로 잘 안 나오니 그 등급 무늬의 유전자로 맞춘다
+		var looks: Array = [["BBDDSs"], ["BbDDss", "bbDdss"], ["bbddSs"], ["BbDdSs", "BbDdss"]][grade]
+		c["genome"] = Genetics.parse_genotype(rng.pick(looks))
+		c["genome"]["C"] = ["cs", "cs"] if grade == 3 else ["C", "C"]
+		c["genome"]["O"] = ["o"] if sex == "M" else ["o", "o"]
+	CatEngine.finalize_cat(c)
+	return add_cat(c)
+
+
+## 이웃 i는 등급 i의 수컷·암컷 한 쌍을 맨 앞에 둔다 → 마을에서 모든 등급의 암수를 볼 수 있다
+func ensure_npc_grade_pairs() -> void:
+	for i in mini(npcs.size(), Genetics.GRADE_ORDER.size()):
+		var list: Array = npcs[i]["cats"]
+		for slot in 2:
+			var sex := "M" if slot == 0 else "F"
+			var ok := func(id): return cats.has(id) and int(cats[id]["grade"]) == i and cats[id]["sex"] == sex
+			if slot < list.size() and ok.call(list[slot]): continue
+			var found := -1
+			for j in range(slot + 1, list.size()):
+				if ok.call(list[j]): found = j; break
+			if found >= 0:
+				var tmp = list[slot]
+				list[slot] = list[found]
+				list[found] = tmp
+			elif slot < list.size():
+				list[slot] = make_graded_founder("npc" + npcs[i]["id"], i, sex)["id"]
+			else:
+				list.append(make_graded_founder("npc" + npcs[i]["id"], i, sex)["id"])
+
+
 func new_game() -> void:
 	cancel_breed_challenge()
 	player_name = ""
@@ -117,6 +159,7 @@ func new_game() -> void:
 	coins = Params.START_COINS
 	income_remainder = 0
 	pen_level = 1
+	pen_bonus = 0
 	cats = {}
 	mine = []
 	shop = []
@@ -138,9 +181,11 @@ func new_game() -> void:
 	for n in NPC_DEF:
 		var entry: Dictionary = n.duplicate()
 		var ids := []
-		for i in 4:
-			var sex = "M" if i == 0 else ("F" if i == 1 else null)
-			ids.append(make_founder("npc" + n["id"], {"sex": sex})["id"])
+		var grade := npcs.size() % Genetics.GRADE_ORDER.size()
+		ids.append(make_graded_founder("npc" + n["id"], grade, "M")["id"])
+		ids.append(make_graded_founder("npc" + n["id"], grade, "F")["id"])
+		for i in 2:
+			ids.append(make_founder("npc" + n["id"])["id"])
 		entry["cats"] = ids
 		npcs.append(entry)
 	save()
@@ -211,9 +256,9 @@ func save() -> bool:
 
 
 func snapshot() -> Dictionary:
-	return {"playerName":player_name,"coins": coins, "incomeRemainder": income_remainder, "penLevel": pen_level, "cats": cats, "mine": mine, "shop": shop,
+	return {"playerName":player_name,"coins": coins, "incomeRemainder": income_remainder, "penLevel": pen_level, "penBonus": pen_bonus, "cats": cats, "mine": mine, "shop": shop,
 		"npcs": npcs, "dex": dex, "lastCollect": last_collect, "shopRefreshAt": shop_refresh_at, "offset": offset, "seq": seq,
-		"villageBallot": village_ballot, "log": event_log, "version": 2, "exhibition": Params.exhibition, "savedAt": clock.call()}
+		"villageBallot": village_ballot, "log": event_log, "version": 2, "npcGradePairs": true, "exhibition": Params.exhibition, "savedAt": clock.call()}
 
 
 func export_save() -> String:
@@ -273,6 +318,7 @@ func import_save(raw) -> String:
 	player_name = str(data.get("playerName",""))
 	income_remainder = float(data.get("incomeRemainder", 0) if data.get("incomeRemainder") != null else 0)
 	pen_level = int(data["penLevel"]) if data.get("penLevel") != null else 1
+	pen_bonus = maxi(0, int(data.get("penBonus", 0)) if SaveData._num(data.get("penBonus")) else 0)
 	cats = new_cats
 	mine = data["mine"].duplicate()
 	shop = data["shop"].duplicate()
@@ -304,6 +350,7 @@ func import_save(raw) -> String:
 	for neighbor in npcs:
 		while neighbor["cats"].size()<4:
 			neighbor["cats"].append(make_founder("npc"+neighbor["id"],{})["id"])
+	if not bool(data.get("npcGradePairs", false)): ensure_npc_grade_pairs()
 	load_issue = null
 	ensure_shop_variety()
 	save()
@@ -373,8 +420,10 @@ func shop_cats() -> Array:
 
 func pen_status() -> Dictionary:
 	var cur: Dictionary = Params.PEN_LEVELS[pen_level - 1]
-	var nxt = Params.PEN_LEVELS[pen_level] if pen_level < Params.PEN_LEVELS.size() else null
-	return {"level": pen_level, "capacity": cur["capacity"], "count": mine.size(), "over": maxi(0, mine.size() - cur["capacity"]), "next": nxt}
+	var nxt = Params.PEN_LEVELS[pen_level].duplicate() if pen_level < Params.PEN_LEVELS.size() else null
+	if nxt != null: nxt["capacity"] += pen_bonus
+	var capacity: int = cur["capacity"] + pen_bonus
+	return {"level": pen_level, "capacity": capacity, "count": mine.size(), "over": maxi(0, mine.size() - capacity), "next": nxt}
 
 
 func upgrade_pen(expected_level: int = -1) -> Dictionary:
@@ -473,6 +522,35 @@ func tick() -> Array:
 			done.append(c)
 	if not done.is_empty():
 		save()
+	return done
+
+
+# ───── 개발자 패널 ─────
+func dev_reset_breeding() -> void:
+	for c in cats.values(): c["lastBreedAt"] = -1e15
+	save()
+
+
+func dev_add_pen(amount: int) -> void:
+	pen_bonus += amount
+	save()
+
+
+func dev_set_coins(amount: int) -> void:
+	coins = amount
+	income_remainder = 0
+	save()
+
+
+## 아기 고양이를 모두 바로 성체로 (성격도 확정)
+func dev_grow_all() -> Array:
+	var t := now()
+	var done := []
+	for c in cats.values():
+		if Personality.is_baby(c):
+			c["birthTime"] = t - Params.growth_ms() - 1
+			if Personality.finalize_personality(c, t): done.append(c)
+	save()
 	return done
 
 

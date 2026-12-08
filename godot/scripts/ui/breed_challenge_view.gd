@@ -100,6 +100,9 @@ class Gauge extends Control:
 	var fill_art: TextureRect
 	var clock := 0.0
 	var heart: Texture2D = UIKit.icon_tex("heart")
+	var _last_face := -1.0
+	var _trail: Array = []        # 대시 잔상 [위치, 남은 시간]
+	var _blinks: Array = []       # 순간이동 고리 [위치, 남은 시간]
 	func _ready() -> void:
 		var gradient := Gradient.new()
 		gradient.offsets = PackedFloat32Array([0,.40,.72,1])
@@ -150,11 +153,31 @@ class Gauge extends Control:
 		draw_style_box(green_style,band)
 		_cushion_seam(band)
 		var at := inner.position+Vector2(inner.size.x/2,(1-sim.face)*length) if vertical else inner.position+Vector2(sim.face*length,inner.size.y/2)
+		var spot := func(v: float) -> Vector2:
+			return inner.position+Vector2(inner.size.x/2,(1-v)*length) if vertical else inner.position+Vector2(v*length,inner.size.y/2)
+		var diameter := minf(46,length*.10)
+		var face_size := Vector2.ONE*diameter
+		if face:
+			var aspect := float(face.get_width())/maxf(1,face.get_height())
+			face_size = Vector2(diameter,diameter/aspect) if aspect>=1 else Vector2(diameter*aspect,diameter)
+		# 순간이동: 사라진 자리·나타난 자리에 퍼지는 고리 / 대시: 잔상
+		if _last_face >= 0 and absf(sim.face-_last_face) > .08:
+			_blinks.append([_last_face,.3])
+			_blinks.append([sim.face,.3])
+		if absf(sim.face_velocity) > .7 and (_trail.is_empty() or absf(_trail[-1][0]-sim.face)>.012):
+			_trail.append([sim.face,.22])
+		_last_face = sim.face
+		for t in _trail:
+			if face: draw_texture_rect(face,Rect2(spot.call(t[0])-face_size/2,face_size),false,Color(1,1,1,t[1]*1.6))
+		for b in _blinks:
+			var k: float = 1.0-b[1]/.3
+			draw_arc(spot.call(b[0]),14+k*20,0,TAU,32,Color(0.88,0.70,0.33,1.0-k),2.5,true)
+		if sim.teleport_to >= 0:
+			var dest: Vector2 = spot.call(sim.teleport_to)
+			if face: draw_texture_rect(face,Rect2(dest-face_size/2,face_size),false,Color(1,1,1,.35))
+			draw_arc(dest,23,0,TAU,32,Color("#e1b353"),2,true)
 		if sim.warning>0: draw_arc(at,23,0,TAU,32,Color("#e1b353"),2,true)
 		if face:
-			var diameter := minf(46,length*.10)
-			var aspect := float(face.get_width())/maxf(1,face.get_height())
-			var face_size := Vector2(diameter,diameter/aspect) if aspect>=1 else Vector2(diameter*aspect,diameter)
 			draw_texture_rect(face,Rect2(at-face_size/2,face_size),false)
 		var meter := Rect2(83,26,14,size.y-26) if vertical else Rect2(28,83,size.x-28,14)
 		draw_style_box(rail_style,meter)
@@ -396,6 +419,9 @@ func _process(delta: float) -> void:
 	if _needs_release and not Input.is_physical_key_pressed(KEY_SPACE) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): _needs_release = false
 	sim.advance(delta,(_pointer or _space) and not _needs_release)
 	gauge.clock += minf(delta,.1)
+	for list in [gauge._trail,gauge._blinks]:
+		for item in list: item[1] -= minf(delta,.1)
+		while not list.is_empty() and list[0][1] <= 0: list.pop_front()
 	bond_decor.progress = sim.progress
 	bond_decor.active = sim.state in [BreedChallengeSim.State.READY,BreedChallengeSim.State.PLAYING,BreedChallengeSim.State.SUCCESS]
 	bond_decor.queue_redraw()

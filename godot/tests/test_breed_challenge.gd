@@ -17,9 +17,12 @@ func test_all_grades_motion_bounds_and_feasible_control() -> void:
 				var success := false
 				for tick in 1900:
 					var previous := sim.face
+					var announced := sim.teleport_to >= 0
+					var landing := sim.teleport_to
 					sim.advance(1.0/60,sim.bar+sim.bar_velocity*.25<sim.face+sim.face_velocity*.15)
 					check(sim.face>=.05 and sim.face<=.95,"target stays inside track")
-					check(absf(sim.face-previous)<=.625/60+.00001,"no teleporting target")
+					if absf(sim.face-previous) > 1.15/60+.00001:
+						check(announced and absf(sim.face-landing)<=1.15/60+.00001,"only announced teleports jump, and they land where shown")
 					check(sim.bar>=sim.bar_length/2-.00001 and sim.bar<=1-sim.bar_length/2+.00001,"bar stays within track")
 					if sim.state == BreedChallengeSim.State.SUCCESS: success = true; break
 					if sim.state == BreedChallengeSim.State.FAILED: break
@@ -171,3 +174,68 @@ func test_shop_attempt_fee_failure_half_retry_and_no_double_charge() -> void:
 	var result := g.do_breed(own["id"],target["id"])
 	check(result.has("kitten"),"paid success breeds")
 	check_eq(g.coins,balance+result.get("reward",0),"success does not charge again")
+
+
+func test_target_keeps_moving_and_rare_grades_use_their_patterns() -> void:
+	for other in 5:
+		var seen := {}
+		for seed_value in 6:
+			var sim := BreedChallengeSim.new(0,other,"motion-%d-%d"%[other,seed_value])
+			var still := 0.0
+			var longest := 0.0
+			for tick in 1500:
+				sim.advance(1.0/60,sim.bar<sim.face)
+				if sim.state == BreedChallengeSim.State.READY: continue
+				if sim.state != BreedChallengeSim.State.PLAYING: break
+				if sim.skill != "": seen[sim.skill] = true
+				still = still+1.0/60 if absf(sim.face_velocity)<.01 else 0.0
+				longest = maxf(longest,still)
+			check(longest<.25,"grade %d target never stands still (longest %.2fs)"%[other,longest])
+		if other >= 2:
+			for kind in BreedChallengeSim.SKILLS[other]:
+				check(seen.has(kind),"grade %d uses its %s skill"%[other,kind])
+		for kind in seen:
+			check(kind in BreedChallengeSim.SKILLS[other],"grade %d only uses its own skills (%s)"%[other,kind])
+
+
+func test_rarer_cats_chain_longer_combos() -> void:
+	var longest := []
+	for other in 5:
+		var best := 0
+		for seed_value in 12:
+			var sim := BreedChallengeSim.new(0,other,"combo-%d-%d"%[other,seed_value])
+			var run := 0
+			var last := ""
+			for tick in 1800:
+				sim.advance(1.0/60,sim.bar<sim.face)
+				if sim.state == BreedChallengeSim.State.READY: continue
+				if sim.state != BreedChallengeSim.State.PLAYING: break
+				if sim.skill != last:
+					run = run+1 if sim.skill != "" and last != "" else (1 if sim.skill != "" else 0)
+					best = maxi(best,run)
+					last = sim.skill
+		check(best <= BreedChallengeSim.COMBO_MAX[other],"grade %d combo stays within its limit"%other)
+		longest.append(best)
+	check(longest[4] >= 3,"mythical chains three skills (got %d)"%longest[4])
+	check(longest[2] >= 2,"rare chains two skills (got %d)"%longest[2])
+
+
+func test_neighbors_show_every_grade_as_male_and_female_pair() -> void:
+	var g := GameState.new(GameState.MemoryStorage.new())
+	g.new_game()
+	for round in 2:
+		var seen := {}
+		for i in g.npcs.size():
+			var list: Array = g.npcs[i]["cats"]
+			check(list.size() >= 4, "neighbor keeps four cats")
+			check_eq([g.cat(list[0])["grade"], g.cat(list[0])["sex"]], [i, "M"])
+			check_eq([g.cat(list[1])["grade"], g.cat(list[1])["sex"]], [i, "F"])
+			for id in list: seen["%d%s" % [g.cat(id)["grade"], g.cat(id)["sex"]]] = true
+		for grade in 5:
+			for sex in ["M", "F"]: check(seen.has("%d%s" % [grade, sex]), "grade %d %s is in the village" % [grade, sex])
+		# 옛 저장: 이웃 고양이를 무작위로 바꾼 뒤 불러오면 다시 등급 쌍을 갖춘다
+		for n in g.npcs:
+			for k in n["cats"].size(): n["cats"][k] = g.make_founder("old")["id"]
+		var old := g.snapshot().duplicate(true)
+		old.erase("npcGradePairs")
+		check_eq(g.import_save(JSON.stringify(old)), "", "old save loads")
