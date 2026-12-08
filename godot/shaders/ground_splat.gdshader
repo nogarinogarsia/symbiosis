@@ -17,9 +17,10 @@ uniform float dirt_tile = 3.2;     // 흙 그림 한 장이 덮는 칸 수
 uniform vec2 mask_min = vec2(-45.0, -40.0);
 uniform vec2 mask_max = vec2(45.0, 35.0);
 uniform float edge = 0.5;          // 이 값보다 크면 흙
-uniform float edge_soft = 0.06;    // 경계를 섞는 폭 (마스크 값 기준)
-uniform float jitter = 0.22;       // 가장자리 들쭉날쭉 세기
-uniform float jitter_cells = 2.5;  // 1칸(m)당 잡음 격자 수 (클수록 잘게 들쭉날쭉)
+uniform float edge_soft = 0.025;   // 경계를 섞는 폭 (작을수록 동숲처럼 또렷한 경계)
+uniform float jitter = 0.34;       // 가장자리 들쭉날쭉 세기
+uniform float jitter_cells = 1.3;  // 1칸(m)당 잡음 격자 수 (작을수록 큼직하게 울퉁불퉁)
+uniform float spots = 0.38;        // 가장자리 근처 잔디 섬·흙 점 세기
 uniform float slope_uv = 0.7;      // 비탈에서 무늬 늘어남 방지 (world_view SLOPE_UV)
 uniform float tex_saturation = 1.0;
 uniform float tex_brightness = 1.0;
@@ -75,6 +76,11 @@ void fragment() {
 	// 가장자리 잡음: 큰 덩어리 + 잔 떨림
 	float n = vnoise(world_pos.xz * jitter_cells) * 0.7 + vnoise(world_pos.xz * jitter_cells * 3.1 + 17.0) * 0.3;
 	m += (n - 0.5) * jitter;
+	// 가장자리 근처에만 생기는 작은 잔디 섬(길 안쪽)과 흙 점(길 바깥): 동숲 길 타일의 떨어진 조각 느낌
+	float s1 = vnoise(world_pos.xz * 2.6 + 41.0);
+	float s2 = vnoise(world_pos.xz * 3.4 + 97.0);
+	m -= smoothstep(0.74, 0.82, s1) * spots;
+	m += smoothstep(0.76, 0.84, s2) * spots;
 	float t = smoothstep(edge - edge_soft, edge + edge_soft, m);
 	vec3 rgb = mix(soften(g), soften(d), t);
 	vec3 lin = OUTPUT_IS_SRGB ? srgb_to_lin(rgb) : rgb;
