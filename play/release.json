@@ -1,53 +1,47 @@
 {
-  "pack_sha256": "b687b8b440d3c8aa8519771193790bb0ec1ff0cc6038d4682cd7dcdc246b2f60",
-  "pack_size": 290670644,
-  "parts": [
-    {
-      "url": "index.pck.0?v=b687b8b440d3",
-      "size": 95000000
-    },
-    {
-      "url": "index.pck.1?v=b687b8b440d3",
-      "size": 95000000
-    },
-    {
-      "url": "index.pck.2?v=b687b8b440d3",
-      "size": 95000000
-    },
-    {
-      "url": "index.pck.3?v=b687b8b440d3",
-      "size": 5670644
-    }
-  ],
-  "compressed_parts": [
-    {
-      "url": "index.pck.0.gz?v=b687b8b440d3",
-      "size": 95000000,
-      "transfer_size": 89393178
-    },
-    {
-      "url": "index.pck.1.gz?v=b687b8b440d3",
-      "size": 95000000,
-      "transfer_size": 92522689
-    },
-    {
-      "url": "index.pck.2.gz?v=b687b8b440d3",
-      "size": 95000000,
-      "transfer_size": 94442072
-    },
-    {
-      "url": "index.pck.3.gz?v=b687b8b440d3",
-      "size": 5670644,
-      "transfer_size": 5403075
-    }
-  ],
-  "compressed_size": 281761014,
-  "wasm_size": 39514754,
-  "wasm_compressed_size": 10114291,
-  "mode": "exhibition",
-  "breed_cooldown_ms": 60000,
-  "growth_ms": 30000,
-  "local_only": false,
-  "ui_scale": 0.8,
-  "starting_coins": 999
+    "pack_sha256":  "91c7c22ac96c8d8cd2c7f50d1bef438b63a1ff212c7292f0127c8855e18b5108",
+    "pack_size":  290712264,
+    "parts":  [
+                  {
+                      "url":  "index.pck.0?v=91c7c22ac96c",
+                      "size":  95000000
+                  },
+                  {
+                      "url":  "index.pck.1?v=91c7c22ac96c",
+                      "size":  95000000
+                  },
+                  {
+                      "url":  "index.pck.2?v=91c7c22ac96c",
+                      "size":  95000000
+                  },
+                  {
+                      "url":  "index.pck.3?v=91c7c22ac96c",
+                      "size":  5712264
+                  }
+              ],
+    "compressed_parts":  [
+                             {
+                                 "url":  "index.pck.0.gz?v=91c7c22ac96c",
+                                 "size":  95000000,
+                                 "transfer_size":  89393305
+                             },
+                             {
+                                 "url":  "index.pck.1.gz?v=91c7c22ac96c",
+                                 "size":  95000000,
+                                 "transfer_size":  92522632
+                             },
+                             {
+                                 "url":  "index.pck.2.gz?v=91c7c22ac96c",
+                                 "size":  95000000,
+                                 "transfer_size":  94442196
+                             },
+                             {
+                                 "url":  "index.pck.3.gz?v=91c7c22ac96c",
+                                 "size":  5712264,
+                                 "transfer_size":  5437082
+                             }
+                         ],
+    "compressed_size":  281795215,
+    "wasm_size":  39514754,
+    "wasm_compressed_size":  10114291
 }
