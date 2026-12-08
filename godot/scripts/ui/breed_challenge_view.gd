@@ -271,7 +271,7 @@ func _ready() -> void:
 func _cat_card(cat: Dictionary) -> Control:
 	var face := UIKit.thumb(cat,192,64)
 	face.texture = Thumbnails.get_portrait(cat,192)
-	var label := UIKit.center_label(("♂" if cat["sex"]=="M" else "♀")+" · "+CatEngine.grade_label(cat),12,UIKit.INK,true)
+	var label := UIKit.cat_tags(cat, 9, 4)
 	var role := UIKit.center_label("상대" if cat["id"] == target["id"] else "내 고양이",10,UIKit.GREEN_INK,true)
 	return UIKit.vbox([role,face,label],4)
 

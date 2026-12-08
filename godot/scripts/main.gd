@@ -1821,8 +1821,8 @@ func _audit_npc_empty_roles() -> void:
 func _audit_bgm_duck() -> void:
 	ui.audio.duck_for_breeding(true)
 	await get_tree().create_timer(.4).timeout
-	assert(is_equal_approx(ui.audio.music_duck,.22))
-	assert(absf(ui.audio.music.volume_db-linear_to_db(maxf(.00001,ui.audio.volumes["music"]*.45*.22)))<.1)
+	assert(is_equal_approx(ui.audio.music_duck,.03))
+	assert(absf(ui.audio.music.volume_db-linear_to_db(maxf(.00001,ui.audio.volumes["music"]*.45*.03)))<.1)
 	ui.audio.duck_for_breeding(false)
 	await get_tree().create_timer(.8).timeout
 	assert(is_equal_approx(ui.audio.music_duck,1.0))

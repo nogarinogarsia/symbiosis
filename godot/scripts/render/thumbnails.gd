@@ -9,6 +9,7 @@ var _vp: SubViewport
 var _cam: Camera3D
 var _cache := {}
 var _body_bounds := {}
+var _hero_cam := {}
 var _queue: Array = []
 var _busy := false
 
@@ -52,6 +53,11 @@ static func get_crowned_portrait(cat: Dictionary,size := 384,solid := false) -> 
 
 static func get_bust_texture(cat: Dictionary, size := 384) -> Texture2D:
 	return instance._request(cat,size,true,"bust")
+
+
+## 상세보기 큰 사진(hero)을 찍은 최종 카메라 크기 — 아직 안 찍었으면 0
+static func hero_camera_size(cat: Dictionary, size := 900) -> float:
+	return float(instance._hero_cam.get(key_of(cat, size), 0.0))
 
 
 static func body_bounds(cat: Dictionary, size := 900) -> Rect2:
@@ -118,6 +124,12 @@ func _pump() -> void:
 				model.anim.stop()
 				model.anim.play(model._clip("idle"))
 				model.anim.advance(0.15)
+				if job.get("portrait",false):
+					# 얼굴 사진에는 꼬리가 얼굴 뒤로 비치지 않게: 동작을 멈추고 꼬리 뿌리를 접어 몸 속에 숨긴다
+					model.anim.pause()
+					var tail_skeleton := model.find_child("Skeleton3D",true,false) as Skeleton3D
+					var tail_bone := tail_skeleton.find_bone("tail1") if tail_skeleton else -1
+					if tail_bone >= 0: tail_skeleton.set_bone_pose_scale(tail_bone, Vector3.ONE*0.001)
 			studio_materials(model,job["cat"])
 			_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 			var baby: bool = job["cat"].get("personality") == null
@@ -156,6 +168,7 @@ func _pump() -> void:
 				_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 				await RenderingServer.frame_post_draw
 				img = _vp.get_texture().get_image()
+		if job.has("cat") and job.get("view","") == "hero": _hero_cam[key_of(job["cat"], job["size"])] = _cam.size
 		model.queue_free()
 		if img != null and not img.is_empty():
 			img.convert(Image.FORMAT_RGBA8)

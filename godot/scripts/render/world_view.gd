@@ -83,6 +83,8 @@ const HOLD_FX_EVERY := 0.2
 var _press_cat := ""
 var _hold_fx_t := 0.0
 var held_cat := ""
+## 들어 올린 고양이 높이: 발이 주변 다 큰 고양이 머리(약 1.25)보다 위에 오게
+const HOLD_LIFT := 1.5
 var _held_from := Vector3.ZERO
 var _pointer_at := Vector2.ZERO
 ## 애니메이션 갱신 줄이기(최적화): 화면 밖 캐릭터는 뼈대를 갱신하지 않고, 화면 안 캐릭터는
@@ -1071,7 +1073,8 @@ func sync_litter(state: Dictionary) -> void:
 	var total: int = state["total"]
 	litter_label = null
 	if total:   # 치울 것이 있을 때만, 우리집 가까이 왔을 때만
-		litter_label = LabelSprite.make("🧹 청소 %d" % total, "#ffe5c7", "#6b4f3a", .62)
+		# 신분표 알약과 같은 모양의 알약 하나에 빗자루·글자·개수를 함께
+		litter_label = LabelSprite.make_pills([["🧹 청소 %d" % total, "#fff3dc", UIKit.INK, UIKit.LINE]], .62)
 		litter_label.position = Vector3(0, 1.6, 0)
 		litter_tray.add_child(litter_label)
 		_near(litter_label, "tray", 2.8)
@@ -1298,7 +1301,7 @@ func _start_hold(id: String) -> void:
 	o["partnerId"] = null
 	o["shelterId"] = null
 	o["activity"] = "idle"
-	o["holder"].position.y = _held_from.y + 0.45
+	o["holder"].position.y = _held_from.y + HOLD_LIFT
 	_hook("on_sound", ["pet"])
 	_hold_fx_t = 0.0
 	_drag_held_cat(_pointer_at)
@@ -1317,7 +1320,7 @@ func _drag_held_cat(screen: Vector2) -> void:
 	var hit = Plane(Vector3.UP, _held_from.y).intersects_ray(camera.project_ray_origin(screen), camera.project_ray_normal(screen))
 	if hit == null: return
 	var p := Vector2(clampf(hit.x, pen["minX"], pen["maxX"]), clampf(hit.z, pen["minZ"], pen["maxZ"]))
-	var y := floor_y + _surface_y(pen, p.x, p.y) + 0.45
+	var y := floor_y + _surface_y(pen, p.x, p.y) + HOLD_LIFT
 	o["holder"].position = Vector3(p.x, y, p.y)
 
 

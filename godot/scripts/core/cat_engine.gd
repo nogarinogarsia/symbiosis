@@ -73,7 +73,7 @@ static func grade_label(cat: Dictionary) -> String:
 
 
 static func grade_color(cat: Dictionary) -> String:
-	return "#ff6fb0" if is_special(cat) else Params.GRADE_COLORS[cat["grade"]]
+	return Params.GRADE_COLORS[cat["grade"]]   # 등급별 색은 항상 같게 (특별 고양이도 미시컬 색)
 
 
 static func phenotype_name(cat: Dictionary) -> String:

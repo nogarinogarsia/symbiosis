@@ -691,6 +691,41 @@ static func npc_portrait(index: int, px := 128, display := 64) -> TextureRect:
 	return t
 
 
+## 고양이 신분표: [성별 알약][이름 알약][등급 알약] — 도감 밖 모든 곳에서 같은 모양으로 쓴다.
+## 등급 알약은 등급별 색을 항상 유지한다.
+const SEX_COLORS := {"M": "#5d9ad6", "F": "#e57a9c"}
+
+static func cat_tags(c: Dictionary, size := 11, max_name := 7, center := true, show_sex := true) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if center: row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var pad_y := maxi(0, size / 10)
+	var sex_col: String = SEX_COLORS.get(c["sex"], INK)
+	var sex := PanelContainer.new()
+	sex.add_theme_stylebox_override("panel", sb(Color(sex_col).lerp(Color("#fff8ea"), 0.72), 99, 0, "#ffffff", Vector4(6, pad_y, 6, pad_y + 1)))
+	var mark := illustration("male" if c["sex"] == "M" else "female", int(size * 1.1), int(size * 1.3))
+	mark.modulate = Color(sex_col).darkened(0.15)
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sex.add_child(mark)
+	var full: String = str(c["name"])
+	var shown := full if full.length() <= max_name else full.left(max_name - 1) + "…"
+	var name_pill := PanelContainer.new()
+	name_pill.add_theme_stylebox_override("panel", sb("#fff3dc", 99, 1, LINE, Vector4(8, pad_y, 8, pad_y + 1)))
+	name_pill.add_child(label(shown, size + 1, INK, true, false))
+	name_pill.tooltip_text = full
+	var gi := clampi(int(c.get("grade", 0)), 0, Params.GRADE_COLORS.size() - 1)
+	var grade_col: String = Params.GRADE_COLORS[gi]
+	var grade := PanelContainer.new()
+	grade.add_theme_stylebox_override("panel", sb(Color(grade_col).lerp(Color("#fff8ea"), 0.7), 99, 0, "#ffffff", Vector4(8, pad_y, 8, pad_y + 1)))
+	grade.add_child(label(Params.GRADES[gi], size, Color(grade_col).darkened(0.3), true, false))
+	for pill in ([sex, name_pill, grade] if show_sex else [name_pill, grade]):
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(pill)
+	return row
+
+
 static func sex_text(c: Dictionary) -> String:
 	return "[color=#5d9ad6]♂[/color]" if c["sex"] == "M" else "[color=#e57a9c]♀[/color]"
 

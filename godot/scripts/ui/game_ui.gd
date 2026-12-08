@@ -46,7 +46,7 @@ func _show_matchmaker() -> void:
 	var cards := []
 	for cat in g.my_cats():
 		var id: String = cat["id"]
-		cards.append(_card(cat,{"compact":true,"display":80,"padding":8,"show_grade":true,"meta":cat["name"] if cat.get("personality") != null else "성장 중","dis":cat.get("personality") == null,"on":func(): _match_choose_owned(id)}))
+		cards.append(_card(cat,{"compact":true,"display":80,"padding":8,"show_grade":true,"meta":"" if cat.get("personality") != null else "성장 중","dis":cat.get("personality") == null,"on":func(): _match_choose_owned(id)}))
 	modal_width = 520
 	_open_modal([_modal_head("leaf","사랑방 할머니"),UIKit.label("어떤 친구의 짝을 찾아줄까?",16,UIKit.INK,true),UIKit.grid_cols(cards,3,10)])
 
@@ -89,10 +89,7 @@ func _match_show_pairs(goal: String) -> void:
 	for pair in pairs:
 		var id: String = pair["partner"]
 		var cat = g.cat(id)
-		var name_label := UIKit.label(cat["name"],15,UIKit.INK,true,false)
-		name_label.clip_text = true
-		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		var identity := UIKit.vbox([name_label,UIKit.label(_src_label(cat),11,UIKit.INK2)],4)
+		var identity := UIKit.vbox([UIKit.cat_tags(cat, 11, 7, false),UIKit.label(_src_label(cat),11,UIKit.INK2)],4)
 		identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var summary := UIKit.hbox([_portrait(cat,58,true),identity,UIKit.label(Matchmaker.percent(pair["chance"]),14,UIKit.GREEN_INK,true,false)],10)
 		var partner: String = id
@@ -147,6 +144,7 @@ var panel_paper: NotebookPaper
 var home_summary: PanelContainer
 var summary_paper: NotebookPaper
 var cat_showcase: TextureRect
+var live_showcase: LiveShowcase
 var reference_view: ReferenceCollection
 var home_layout := "notebook"
 var cat_ground: CatGroundShadow
@@ -592,6 +590,8 @@ func _build_layout() -> void:
 	cat_showcase.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cat_showcase.visible = false
 	add_child(cat_showcase)
+	live_showcase = LiveShowcase.new()
+	add_child(live_showcase)
 	reference_view = ReferenceCollection.new()
 	reference_view.visible = false
 	reference_view.action.connect(_reference_action)
@@ -713,16 +713,26 @@ func _build_layout() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	breed_overlay.add_child(bg)
+	var breed_video := VideoStreamPlayer.new()
+	breed_video.stream = load("res://assets/video/breeding_bg.ogv")
+	breed_video.expand = true
+	breed_video.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	breed_overlay.add_child(breed_video)
 	var svc := SubViewportContainer.new()
 	svc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	svc.stretch = true
 	breed_stage = BreedStage.new()
+	breed_stage.video = breed_video
+	breed_stage.cue.connect(func(name: String): audio.play(name))
 	svc.add_child(breed_stage)
 	breed_overlay.add_child(svc)
 	var skip := _hud_pill_button("⏩  건너뛰기", func(): breed_stage.clear())
 	skip.custom_minimum_size = Vector2(0, 34)
 	breed_overlay.add_child(skip)
 	breed_overlay.resized.connect(func():
+		var k := maxf(breed_overlay.size.x / BreedStage.VIDEO_SIZE.x, breed_overlay.size.y / BreedStage.VIDEO_SIZE.y)
+		breed_video.size = BreedStage.VIDEO_SIZE * k
+		breed_video.position = (breed_overlay.size - breed_video.size) / 2.0
 		skip.position = breed_overlay.size - skip.get_combined_minimum_size() - Vector2(16, 16))
 	add_child(breed_overlay)
 
@@ -1066,13 +1076,7 @@ func _card(c: Dictionary, opts := {}) -> Control:
 	cc.add_child(_portrait(c,display,compact))
 	img.add_child(cc)
 	v.add_child(img)
-	if not compact or opts.get("show_name",false):
-		var nm := UIKit.cat_caption(c["name"],13)
-		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var gender := UIKit.illustration("male" if c["sex"] == "M" else "female",15,18)
-		gender.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		gender.modulate = Color(UIKit.GREEN_D) if c["sex"] == "M" else Color("#bd8775")
-		v.add_child(UIKit.hbox([nm,gender],4))
+	v.add_child(UIKit.cat_tags(c, 10 if compact else 11, 5 if compact else 7))
 	if opts.has("meta_node"):
 		v.add_child(opts["meta_node"])
 	elif opts.get("meta", "") != "":
@@ -1088,16 +1092,23 @@ func _card(c: Dictionary, opts := {}) -> Control:
 			v.add_child(price)
 		else:
 			v.add_child(UIKit.cat_caption(opts["meta"],11))
-	if not compact or opts.get("show_grade",false):
-		var brow := CenterContainer.new()
-		brow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		brow.add_child(_badge(c))
-		v.add_child(brow)
 	_add_breed_timer(v,c)
 	card.add_child(v)
+	if opts.has("corner_node"):
+		# 가격처럼 모서리에 붙는 표시: 나머지 배치는 그대로, 오른쪽 위 테두리에서 조금 떨어뜨려 둔다
+		var corner: Control = opts["corner_node"]
+		corner.size_flags_horizontal = Control.SIZE_SHRINK_END
+		corner.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var corner_box := MarginContainer.new()
+		corner_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		corner_box.add_theme_constant_override("margin_top", 3)
+		corner_box.add_theme_constant_override("margin_right", 3)
+		corner_box.add_child(corner)
+		card.add_child(corner_box)
 	if sel:
 		var chk := UIKit.icon("stamp", 20)
-		chk.size_flags_horizontal = Control.SIZE_SHRINK_END
+		chk.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if opts.has("corner_node") else Control.SIZE_SHRINK_END
 		chk.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		card.add_child(chk)
 	if opts.has("on"):
@@ -1467,15 +1478,7 @@ func _collection_tile(c: Dictionary, face := false, small := false) -> Control:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 0)
 	v.add_child(_portrait(c, 58 if small else (76 if narrow else (72 if g.mine.size()<=4 else (80 if face else 100))), face))
-	var name_label := UIKit.center_label(c["name"], 12 if small else 15, UIKit.INK, true)
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	name_label.clip_text = true
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	if face or small: v.add_child(name_label)
-	if not small:
-		var grade := CenterContainer.new()
-		grade.add_child(_badge(c))
-		v.add_child(grade)
+	v.add_child(UIKit.cat_tags(c, 9 if small else 10, 4 if small else 5))
 	if not face and not small: tile.custom_minimum_size.y = 0 if not narrow and g.mine.size()<=4 else 138
 	_add_breed_timer(v,c)
 	tile.add_child(v)
@@ -1559,10 +1562,7 @@ func _home_view() -> void:
 	panel_body.add_child(UIKit.grid_cols(cards, 3, 12))
 	var id: String = c["id"]
 	var small := get_viewport_rect().size.x*UIKit.UI_SCALE < 360
-	var name_ribbon := _name_ribbon(c["name"] + (" ♂" if c["sex"] == "M" else " ♀"))
-	name_ribbon.custom_minimum_size.x = 76 if small else 124
-	name_ribbon.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	for label in name_ribbon.find_children("*","Label",true,false): label.add_theme_font_size_override("font_size",14 if small else 16)
+	var name_ribbon := UIKit.cat_tags(c, 11 if small else 12, 6 if small else 9, false)
 	var price := UIKit.chip("🪙 %d냥" % CatEngine.sell_price(c))
 	var identity := UIKit.hbox([name_ribbon,price],6)
 	var info := UIKit.vbox([identity],2)
@@ -1596,9 +1596,13 @@ func _home_detail(c: Dictionary) -> void:
 	capacity.set_meta("capacity", true)
 	panel_banner.add_child(capacity)
 	if not narrow:
-		cat_showcase.texture = Thumbnails.get_showcase_texture(c, 900)
+		var still := Thumbnails.get_showcase_texture(c, 900)
+		if live_showcase.cat_id != c["id"]: cat_showcase.texture = still
 		cat_showcase.visible = true
-	panel_head.add_child(UIKit.hbox([_portrait(c,62,true),_bounded_name(c)],12))
+		live_showcase.show_cat(c, cat_showcase)   # 구도가 잡히면 제자리에서 움직이는 화면으로 바뀐다
+	var head_tags := UIKit.cat_tags(c, 13, 10, false)
+	head_tags.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel_head.add_child(UIKit.hbox([_portrait(c,62,true),head_tags],12))
 	panel_head.add_child(UIKit.segmented([["look","외형"],["gene","유전"],["family","가계도"]],U["detailTab"],func(k): U["detailTab"]=k; render()))
 	if U["detailTab"] in ["look","gene"]:
 		var top_gap := Control.new()
@@ -1608,7 +1612,7 @@ func _home_detail(c: Dictionary) -> void:
 		"gene": panel_body.add_child(_gene_table(c,true))
 		"family": panel_body.add_child(_family_tree(c))
 		"look":
-			panel_body.add_child(UIKit.row([_badge(c),_personality_chip(c)]+_tags(c),4))
+			panel_body.add_child(UIKit.row([_personality_chip(c)]+_tags(c),4))
 			for entry in [["성장","아기" if Personality.growth_remaining(c,g.now())>0 else "성묘"],["세대","%d세대" % int(c.get("generation",1))],["털색",_coat_text(c)],["무늬",_pattern_text(c)],["시간당 수입","%d냥 / 시간" % roundi(CatEngine.income_per_hour(c))]]:
 				panel_body.add_child(_aligned_cat_info(entry[0],entry[1]))
 			for kv in [["whisker","수염 길이"],["ear","귀 크기"],["face","얼굴 둥글기"],["bulk","살찐 정도"]]:
@@ -1686,7 +1690,7 @@ func _ped_cell(id, label_text := "") -> Control:
 	var cc := CenterContainer.new()
 	cc.add_child(UIKit.thumb(c, 96, 40))
 	v.add_child(cc)
-	v.add_child(UIKit.rich("[center]%s %s[/center]" % [c["name"], UIKit.sex_text(c)], 10))
+	v.add_child(UIKit.cat_tags(c, 8, 4))
 	return box
 
 
@@ -1769,15 +1773,7 @@ func _render_care_round(c: Dictionary, gr: float, t: float) -> void:
 	var nv := VBoxContainer.new()
 	nv.add_theme_constant_override("separation", 0)
 	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var tag := UIKit.banner(c["name"], "", 13)
-	tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for title_node in tag.find_children("*", "Label", true, false):
-		title_node.clip_text = true
-		title_node.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		title_node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		title_node.tooltip_text = c["name"]
-	tag.custom_minimum_size.x = 70
-	nv.add_child(tag)
+	nv.add_child(UIKit.cat_tags(c, 10, 6, false))
 	nv.add_child(UIKit.label("아기 · 성격 만드는 중" if gr > 0 else _personality_name(c), 10, UIKit.INK2, false, true))
 	head.add_child(nv)
 	head.add_child(UIKit.icon_button("close", _close_care, 24, UIKit.ROW, UIKit.INK))
@@ -1907,6 +1903,13 @@ func _layout_care_card() -> void:
 
 
 # ───── 작은 팝업: 수입 받기 · 우리 관리 ─────
+var income_scroll := 0
+
+func _keep_income_scroll(scroll: ScrollContainer, at: int) -> void:
+	if at <= 0: return
+	await get_tree().process_frame   # 목록 크기가 정해진 뒤에 내린 자리로
+	if is_instance_valid(scroll): scroll.scroll_vertical = at
+
 func _toggle_pop(kind: String) -> void:
 	if U["busy"] or modal.visible:
 		return
@@ -1915,10 +1918,17 @@ func _toggle_pop(kind: String) -> void:
 		return
 	pop_kind = kind
 	pop.visible = true
+	income_scroll = 0
+	for ch in pop.get_children():
+		pop.remove_child(ch)
+		ch.queue_free()
 	_render_pop()
 
 
 func _render_pop() -> void:
+	# 다시 그려도 수입 목록을 내린 자리 그대로 두기
+	var kept := pop.find_children("*", "ScrollContainer", true, false)
+	if not kept.is_empty(): income_scroll = kept[0].scroll_vertical
 	for ch in pop.get_children():
 		pop.remove_child(ch)
 		ch.queue_free()
@@ -1955,7 +1965,9 @@ func _render_pop() -> void:
 			amt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			var row := PanelContainer.new()
 			row.add_theme_stylebox_override("panel",UIKit.sb("#fbf3e3",12,0,"#ffffff",Vector4(8,4,12,4)))
-			var line := UIKit.hbox([face,grade,nm,amt],8)
+			var tags := UIKit.cat_tags(c, 11, 8, false)
+			tags.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var line := UIKit.hbox([face,tags,amt],8)
 			line.alignment = BoxContainer.ALIGNMENT_BEGIN
 			row.add_child(line)
 			list.add_child(row)
@@ -1966,6 +1978,7 @@ func _render_pop() -> void:
 		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.add_child(list)
 		v.add_child(scroll)
+		_keep_income_scroll(scroll, income_scroll)
 		var total_l := UIKit.label("합계 (%d마리)" % cats.size(),13,UIKit.INK2,true,false)
 		total_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var total_box := PanelContainer.new()
@@ -2115,7 +2128,7 @@ func _breed_view() -> void:
 				var candidate = g.cat(cat_id)
 				if candidate == null or candidate["sex"] != ("M" if B.get("npc_slot","father")=="father" else "F"): continue
 				var selected_id: String = cat_id
-				neighbors.append(_card(candidate,{"compact":true,"display":76,"padding":6,"meta":candidate["name"],"show_grade":true,"on":func(): _choose_npc_parent(selected_id)}))
+				neighbors.append(_card(candidate,{"compact":true,"display":76,"padding":6,"on":func(): _choose_npc_parent(selected_id)}))
 		panel_body.add_child(UIKit.grid_cols(neighbors,3,10))
 		return
 	panel_head.add_child(UIKit.section("%s가 될 고양이" % ("아빠" if B["slot"] == "father" else "엄마")))
@@ -2129,10 +2142,8 @@ func _breed_view() -> void:
 		var c: Dictionary = e["c"]
 		var id: String = c["id"]
 		var price := CatEngine.shop_breed_price(c) if B["src"]=="shop" else CatEngine.sell_price(c)
-		var badges := UIKit.hbox([UIKit.badge("%d냥" % price,"#d5a847"),_badge(c)],4)
-		badges.alignment = BoxContainer.ALIGNMENT_CENTER
-		var metadata := UIKit.vbox([UIKit.center_label(c["name"],12,UIKit.INK,true),badges],4)
-		cards.append(_card(c, {"compact": true, "display": 52 if CatEngine.breed_cooldown_remaining(c,g.now())>0 else 64, "padding": 4, "separation":3, "dis": e["reason"] != "", "sel": id == B[B["slot"]], "meta_node": metadata, "on": func():
+		var price_badge := UIKit.badge("%d냥" % price,"#d5a847")
+		cards.append(_card(c, {"compact": true, "display": 62 if CatEngine.breed_cooldown_remaining(c,g.now())>0 else 76, "padding": 6, "dis": e["reason"] != "", "sel": id == B[B["slot"]], "corner_node": price_badge, "on": func():
 			B[B["slot"]] = id
 			if B["mother" if B["slot"] == "father" else "father"] == null:
 				B["slot"] = "mother" if B["slot"] == "father" else "father"
@@ -2210,7 +2221,7 @@ func _slot(key: String, c, title: String) -> Control:
 		cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cc.add_child(_portrait(c,82,true))
 		v.add_child(cc)
-		v.add_child(UIKit.cat_caption(c["name"],12))
+		v.add_child(UIKit.cat_tags(c, 9, 4, true, false))   # 부모 자리: 아빠·엄마 표시가 있으니 성별은 빼고 이름·등급만
 	else:
 		v.add_child(UIKit.icon("cat",32,"#b4be84"))
 		v.add_child(UIKit.center_label("선택하기", 11, UIKit.INK2, true))
@@ -2263,7 +2274,7 @@ func _confirm_breed() -> void:
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", 10)
 	for e in [[f, "아빠", UIKit.GREEN], [m, "엄마", "#bcc795"]]:
-		var col := UIKit.vbox([UIKit.tab_pill(e[1], e[2]), _portrait(e[0],76,true), UIKit.cat_caption(e[0]["name"],13)], 4)
+		var col := UIKit.vbox([UIKit.tab_pill(e[1], e[2]), _portrait(e[0],76,true), UIKit.cat_tags(e[0], 10, 5, true, false)], 4)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var frame := PanelContainer.new()
 		frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2363,7 +2374,6 @@ func _run_breed() -> void:
 		toast(r["error"])
 		return
 	audio.duck_for_breeding(true)
-	audio.play("breed")
 	U["busy"] = true
 	U["care"] = null
 	pop.visible = false
@@ -2386,15 +2396,15 @@ func _run_breed() -> void:
 	U["tab"] = "home"
 	U["homeMode"] = "list"
 	render()
-	_show_result(r)
+	_show_result(r, breed_stage.kitten_cued())
 
 
 ## 새 가족 (+ 새 도감이면 보상)
-func _show_result(r: Dictionary) -> void:
+func _show_result(r: Dictionary, kitten_cried := false) -> void:
 	if recommended_cat in [r["father"]["id"],r["mother"]["id"]]:
 		recommended_cat = ""
 		recommended_owner = ""
-	audio.play("birth")
+	if not kitten_cried: audio.play("birth")
 	var k: Dictionary = r["kitten"]
 	var pen := g.pen_status()
 	var items := [_modal_head("🐱", "새 가족이 태어났어요")]
@@ -2402,7 +2412,7 @@ func _show_result(r: Dictionary) -> void:
 	stage.add_theme_stylebox_override("panel", UIKit.sb(UIKit.PANEL_2, 18, 0, "#ffffff", Vector4(8, 8, 8, 8)))
 	var sc := CenterContainer.new()
 	var grade_badge := CenterContainer.new()
-	grade_badge.add_child(_badge(k))
+	grade_badge.add_child(UIKit.cat_tags(k, 12, 8))
 	sc.add_child(UIKit.vbox([UIKit.thumb(k,256,132),grade_badge],4))
 	stage.add_child(sc)
 	var stamp := UIKit.icon("stamp", 46)
@@ -2470,41 +2480,15 @@ func _dex_view() -> void:
 	U["dexSel"] = null
 	var keys := g.dex.keys()
 	var entries := DexCatalogue.entries(g)
-	var filtered: bool = U["dexSearch"].strip_edges() != "" or not (U["dexGrade"] is int and U["dexGrade"] == -1)
+	U["dexSearch"] = ""   # 도감 검색 기능은 없앴다
+	var filtered: bool = not (U["dexGrade"] is int and U["dexGrade"] == -1)
 	if U["dexGrade"] is int and U["dexGrade"] >= 0:
 		entries = entries.filter(func(e): return not e["costume"] and e["grade"] == U["dexGrade"])
 	if U["dexGrade"] is String and U["dexGrade"] == "S":
 		entries = entries.filter(func(e): return e["costume"])
-	var query: String = U["dexSearch"].strip_edges().to_lower()
-	if query != "":
-		entries = entries.filter(func(e):
-			var c: Dictionary = e["c"]
-			var pname: String = Personality.PERSONALITIES[c["personality"]]["name"] if c.get("personality") != null else "성장 중"
-			return ("%s %s %s %s %s" % [c["name"],e["label"], _desc(c), CatEngine.grade_label(c), pname]).to_lower().contains(query))
 	var shown := entries
 	panel_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	_head("📖", "고양이 도감" if narrow else "고양이 도감 · 발견 %d종" % tot["found"])
-	var search := LineEdit.new()
-	search.placeholder_text = "🔍  이름, 털색, 무늬, 성격"
-	search.max_length = 80
-	search.text = U["dexSearch"]
-	search.clear_button_enabled = true
-	search.add_theme_stylebox_override("normal", UIKit.sb("#ffffff", 99, 1, UIKit.LINE, Vector4(12, 5, 12, 5)))
-	search.add_theme_stylebox_override("focus", UIKit.sb("#ffffff", 99, 2, UIKit.GREEN, Vector4(12, 5, 12, 5)))
-	search.add_theme_font_size_override("font_size", 12)
-	search.text_changed.connect(func(text):
-		U["dexSearch"] = text
-		U["dexPage"] = 1
-		dex_timer.start())
-	search.text_submitted.connect(func(text):
-		dex_timer.stop()
-		U["dexSearch"] = text
-		U["dexPage"] = 1
-		render())
-	panel_head.add_child(search)
-	if query != "" or search.text != "":
-		search.call_deferred("grab_focus")
-		search.call_deferred("set_caret_column", search.text.length())
 	var chips := [UIKit.chip("전체", U["dexGrade"] is int and U["dexGrade"] == -1, func(): U["dexGrade"] = -1; U["dexPage"] = 1; render())]
 	for i in Params.GRADES.size():
 		var gi := i
@@ -2517,7 +2501,7 @@ func _dex_view() -> void:
 	var discovered: int = entries.filter(func(e): return e["known"]).size()
 	panel_head.add_child(UIKit.label("발견 %d / %d종" % [discovered,entries.size()],11,UIKit.INK2,true))
 	if entries.is_empty() and filtered:
-		panel_body.add_child(UIKit.vbox([UIKit.illustration("discovery-notes",132,106), UIKit.center_label("아직 발견하지 못했어요",15,UIKit.INK,true),UIKit.label("검색어나 등급을 바꿔 다른 기록을 찾아보세요.",12,UIKit.INK2),
+		panel_body.add_child(UIKit.vbox([UIKit.illustration("discovery-notes",132,106), UIKit.center_label("아직 발견하지 못했어요",15,UIKit.INK,true),UIKit.label("등급을 바꿔 다른 기록을 찾아보세요.",12,UIKit.INK2),
 			UIKit.button("▽  필터 초기화", func(): U["dexGrade"] = -1; U["dexSearch"] = ""; U["dexPage"] = 1; render(), "leaf")], 6))
 	else:
 		var cols := 2 if narrow else 5
@@ -2614,7 +2598,7 @@ func _shop_view() -> void:
 		var s = g.cat(U["sellSel"]) if U["sellSel"] != null else null
 		if s != null and g.source_of(s["id"]) == "mine":
 			var sid: String = s["id"]
-			var identity := UIKit.vbox([UIKit.label(s["name"],15,UIKit.INK,true,true),UIKit.label("%s · %s" % [_coat_text(s),_pattern_text(s)],11,UIKit.INK2)],5)
+			var identity := UIKit.vbox([UIKit.cat_tags(s, 11, 7, false),UIKit.label("%s · %s" % [_coat_text(s),_pattern_text(s)],11,UIKit.INK2)],5)
 			identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var summary := UIKit.hbox([UIKit.thumb(s,96,50),identity],12)
 			var price := UIKit.vbox([UIKit.label("%d냥" % CatEngine.sell_price(s),15,UIKit.INK,true),UIKit.label("수입 %d냥/일" % int(CatEngine.income_per_hour(s)*24),10,UIKit.INK2)],4)
@@ -2633,7 +2617,7 @@ func _shop_detail(c: Dictionary) -> void:
 	var top: BoxContainer = VBoxContainer.new() if narrow else HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
 	top.add_child(UIKit.thumb_bg(c,192,120 if narrow else 100,14))
-	var right := UIKit.vbox([UIKit.rich("[b]%s[/b] %s" % [c["name"], UIKit.sex_text(c)], 16), UIKit.row([_badge(c)] + _tags(c), 4),
+	var right := UIKit.vbox([UIKit.cat_tags(c, 12, 9, false), UIKit.row(_tags(c), 4),
 		UIKit.info_row("🎨", "털색", _coat_text(c), 11), UIKit.info_row("◐", "무늬", _pattern_text(c), 11)], 4)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(right)
@@ -2689,18 +2673,16 @@ func _npc_view() -> void:
 		if c == null:
 			continue
 		var cid: String = id
-		cards.append(_card(c, {"compact": true, "display": 84 if narrow else 82, "padding":8, "sel": cid == U["npcSel"], "recommended": cid == recommended_cat and n["id"] == recommended_owner, "meta": c["name"], "on": func(): U["npcSel"] = cid; render()}))
+		cards.append(_card(c, {"compact": true, "display": 84 if narrow else 82, "padding":8, "sel": cid == U["npcSel"], "recommended": cid == recommended_cat and n["id"] == recommended_owner, "on": func(): U["npcSel"] = cid; render()}))
 	var cat_list := UIKit.box([UIKit.label("%s의 고양이" % n["name"], 11, UIKit.INK2, true), UIKit.grid_cols(cards,2,12)], UIKit.PANEL_2, UIKit.PANEL_2, 14, 0, 8 if narrow else 5)
 	cat_list.name = "NeighborCats"
 	panel_body.add_child(cat_list)
 	var sel = g.cat(U["npcSel"]) if U["npcSel"] != null else null
 	if sel != null:
 		var sid: String = sel["id"]
-		var info := UIKit.vbox([UIKit.rich("[b]%s[/b] %s" % [sel["name"], UIKit.sex_text(sel)],13), UIKit.label(_desc(sel), 11, UIKit.INK2, false, true)], 0)
+		var info := UIKit.vbox([UIKit.cat_tags(sel, 11, 8, false), UIKit.label(_desc(sel), 11, UIKit.INK2, false, true)], 2)
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var badge := _badge(sel)
-		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		panel_footer.add_child(UIKit.hbox([UIKit.thumb(sel,96,40 if narrow else 32),info,badge],10))
+		panel_footer.add_child(UIKit.hbox([UIKit.thumb(sel,96,40 if narrow else 32),info],10))
 		panel_footer.visible = true
 		var breed_action := UIKit.button("💗 교배" if get_viewport_rect().size.x < 350 else "💗 교배 신청",func(): _npc_breed(sid),"gray")
 		breed_action.tooltip_text = "이 고양이와 교배 신청"
@@ -3066,7 +3048,7 @@ func _show_detail(id: String, _view_only: bool) -> void:
 	var top: BoxContainer = VBoxContainer.new() if narrow else HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	top.add_child(UIKit.thumb_bg(c,256,132 if narrow else 120,16))
-	var right := UIKit.vbox([UIKit.rich("[b]%s[/b] %s" % [c["name"], UIKit.sex_text(c)], 17), UIKit.row([_badge(c), _personality_chip(c)] + _tags(c), 4),
+	var right := UIKit.vbox([UIKit.cat_tags(c, 12, 9, false), UIKit.row([_personality_chip(c)] + _tags(c), 4),
 		UIKit.info_row("🎨", "털색", _coat_text(c), 11), UIKit.info_row("◐", "무늬", _pattern_text(c), 11), UIKit.info_row("🏠", "소속", _src_label(c), 11), UIKit.info_row("", "성장", "아기" if Personality.growth_remaining(c,g.now())>0 else "성묘",11), UIKit.info_row("🌱", "세대", "%d세대" % int(c.get("generation",1)), 11), UIKit.info_row("coin", "시간당 수입", "%d냥 / 시간" % roundi(CatEngine.income_per_hour(c)), 11)], 4)
 	_add_breed_timer(right,c)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3218,7 +3200,7 @@ func _sell(id: String) -> void:
 	var c = g.cat(id)
 	if c == null or not g.mine.has(id): return
 	var price := CatEngine.sell_price(c)
-	var identity := UIKit.vbox([UIKit.label(c["name"],14,UIKit.INK,true),UIKit.ilabel("🪙 %d냥" % price,14,UIKit.INK)],6)
+	var identity := UIKit.vbox([UIKit.cat_tags(c, 11, 8, false),UIKit.ilabel("🪙 %d냥" % price,14,UIKit.INK)],6)
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var card := UIKit.box([UIKit.hbox([UIKit.thumb(c,160,64),identity],14)],"#ffffff",UIKit.LINE,14,1,16)
 	modal_width = 380

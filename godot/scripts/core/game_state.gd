@@ -131,8 +131,15 @@ func make_graded_founder(prefix: String, grade: int, sex: String) -> Dictionary:
 	return add_cat(c)
 
 
-## 이웃마다 커먼~미시컬 모든 등급의 고양이를 한 마리씩 둔다.
+## 이웃마다 네 마리: 다섯 등급 중 이웃 순서에 해당하는 등급 하나만 빼고 한 마리씩 둔다.
 ## 성별은 이웃마다 엇갈려서 마을 전체로는 등급마다 수컷·암컷이 모두 있다.
+static func npc_grades(npc_index: int) -> Array:
+	var out := []
+	for grade in Genetics.GRADE_ORDER.size():
+		if grade != npc_index % Genetics.GRADE_ORDER.size(): out.append(grade)
+	return out
+
+
 static func npc_grade_sex(npc_index: int, grade: int) -> String:
 	return "M" if (npc_index + grade) % 2 == 0 else "F"
 
@@ -141,7 +148,7 @@ func ensure_npc_all_grades() -> void:
 	for i in npcs.size():
 		var list: Array = npcs[i]["cats"]
 		var out := []
-		for grade in Genetics.GRADE_ORDER.size():
+		for grade in npc_grades(i):
 			var sex := npc_grade_sex(i, grade)
 			var pick := ""
 			for id in list:
@@ -181,7 +188,7 @@ func new_game() -> void:
 	for n in NPC_DEF:
 		var entry: Dictionary = n.duplicate()
 		var ids := []
-		for grade in Genetics.GRADE_ORDER.size():
+		for grade in npc_grades(npcs.size()):
 			ids.append(make_graded_founder("npc" + n["id"], grade, npc_grade_sex(npcs.size(), grade))["id"])
 		entry["cats"] = ids
 		npcs.append(entry)
@@ -255,7 +262,7 @@ func save() -> bool:
 func snapshot() -> Dictionary:
 	return {"playerName":player_name,"coins": coins, "incomeRemainder": income_remainder, "penLevel": pen_level, "penBonus": pen_bonus, "cats": cats, "mine": mine, "shop": shop,
 		"npcs": npcs, "dex": dex, "lastCollect": last_collect, "shopRefreshAt": shop_refresh_at, "offset": offset, "seq": seq,
-		"villageBallot": village_ballot, "log": event_log, "version": 2, "npcAllGrades": true, "exhibition": Params.exhibition, "savedAt": clock.call()}
+		"villageBallot": village_ballot, "log": event_log, "version": 2, "npcAllGrades": true, "npcFourCats": true, "exhibition": Params.exhibition, "savedAt": clock.call()}
 
 
 func export_save() -> String:
@@ -347,7 +354,7 @@ func import_save(raw) -> String:
 	for neighbor in npcs:
 		while neighbor["cats"].size()<4:
 			neighbor["cats"].append(make_founder("npc"+neighbor["id"],{})["id"])
-	if not bool(data.get("npcAllGrades", false)): ensure_npc_all_grades()
+	if not bool(data.get("npcFourCats", false)): ensure_npc_all_grades()
 	load_issue = null
 	ensure_shop_variety()
 	save()

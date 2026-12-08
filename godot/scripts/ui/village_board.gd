@@ -379,11 +379,14 @@ func _leader_row(entry: Dictionary,rank: int) -> Control:
 	var compact := get_viewport_rect().size.x<600
 	var face := _portrait(id,22 if compact else 32)
 	var owner := _owner_of(id,entry)
-	var identity_copy := _rank_name(id,11 if compact else 14)
-	identity_copy.text = game.cat(id)["name"]+"  "+owner
-	identity_copy.tooltip_text = identity_copy.text
-	identity_copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var content := UIKit.hbox([UIKit.label(str(rank),14 if compact else 20,UIKit.GREEN_INK,true,false),face,identity_copy],4 if compact else 8)
+	var tags := UIKit.cat_tags(game.cat(id),9 if compact else 11,5 if compact else 8,false)
+	var owner_label := UIKit.label("%s의 고양이" % owner,10 if compact else 12,UIKit.INK2,false,false)
+	owner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	owner_label.clip_text = true
+	owner_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	owner_label.tooltip_text = owner
+	owner_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var content := UIKit.hbox([UIKit.label(str(rank),14 if compact else 20,UIKit.GREEN_INK,true,false),face,tags,owner_label],4 if compact else 8)
 	identity.add_child(content)
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	content.offset_left = 4
@@ -541,16 +544,7 @@ func _cat_card(id: String,_posting: bool,_votes: int) -> Control:
 	portrait.texture = Thumbnails.get_portrait(cat,192)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.custom_minimum_size = Vector2(0,78)
-	# 이름: 가운데 정렬된 알약 (이름 길이에 맞게 늘어남)
-	var cat_name: String = cat["name"]
-	var name_label := UIKit.label(cat_name if cat_name.length() <= 10 else cat_name.left(9) + "…",12,UIKit.INK,true,false)
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var name_pill := PanelContainer.new()
-	name_pill.add_theme_stylebox_override("panel",UIKit.sb("#fff0d0",99,1,"#ddc59b",Vector4(14,3,14,3)))
-	name_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	name_pill.tooltip_text = cat_name
-	name_pill.add_child(name_label)
+	portrait.custom_minimum_size = Vector2(0,92)   # 버튼이 작아진 만큼 사진을 키워 카드는 정사각형 그대로
 	var action := UIKit.button("게시하기",func():
 		var ok := VillageBallot.post(game.village_ballot,id,game.mine)
 		if ok:
@@ -558,8 +552,10 @@ func _cat_card(id: String,_posting: bool,_votes: int) -> Control:
 			if not game.save(): message = "현재 창에만 적용됐어요. 저장 공간을 확인해 주세요."
 			picking = false
 			_render(),"leaf",true)
-	action.custom_minimum_size.y = 44
-	var content: Array = [portrait,name_pill]
+	action.custom_minimum_size = Vector2(96,30)
+	action.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	action.add_theme_font_size_override("font_size",12)
+	var content: Array = [portrait,UIKit.cat_tags(cat,10,6)]
 	content.append(action)
 	var card := PanelContainer.new()
 	card.set_meta("ballot_cat_id",id)

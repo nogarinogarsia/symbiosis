@@ -190,7 +190,7 @@ func _render_parent(box: VBoxContainer, parent: Dictionary, title: String, key: 
 	var prev := HBoxContainer.new()
 	prev.add_theme_constant_override("separation", 12)
 	prev.add_child(UIKit.thumb_bg(parent, 130, 90, 14))
-	var info := UIKit.vbox([UIKit.label(CatEngine.grade_label(parent), 15, UIKit.INK, true), UIKit.label("%s · %s" % [CatEngine.phenotype_name(parent), parent["ph"]["genotype"]], 13)], 4)
+	var info := UIKit.vbox([UIKit.cat_tags(parent, 12, 9, false), UIKit.label("%s · %s" % [CatEngine.phenotype_name(parent), parent["ph"]["genotype"]], 13)], 4)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	prev.add_child(info)
@@ -383,7 +383,7 @@ func _show_results(report: Dictionary, s: String, complete: bool) -> void:
 	results.add_child(UIKit.label("처음 태어난 아기 8마리", 15, UIKit.INK, true))
 	var cards := []
 	for c in report["samples"]:
-		cards.append(UIKit.box([UIKit.thumb_bg(c, 130, 110), UIKit.rich("%s %s" % [UIKit.sex_text(c), CatEngine.grade_label(c)], 13), UIKit.hint(CatEngine.phenotype_name(c))], UIKit.PANEL_2, UIKit.LINE, 14, 1, 8))
+		cards.append(UIKit.box([UIKit.thumb_bg(c, 130, 110), UIKit.cat_tags(c, 10, 5), UIKit.hint(CatEngine.phenotype_name(c))], UIKit.PANEL_2, UIKit.LINE, 14, 1, 8))
 	results.add_child(UIKit.grid(cards, width - 40, 160))
 	results.add_child(UIKit.label("이론과 표본 비교", 15, UIKit.INK, true))
 	var dist := Genetics.offspring_distribution(father["genome"], mother["genome"])

@@ -4,7 +4,7 @@ extends Node
 static var current: GameAudio
 const DIR := "res://assets/audio/"
 const MUSIC := ["bgm1.wav","bgm2.mp3"]
-const EFFECTS := {"click":"click.mp3","close":"click2.mp3","select":"select.mp3","error":"select2.mp3","care":"meow.mp3","baby":"baby.mp3","feed":"meow.mp3","play":"meow.mp3","yarn":"meow.mp3","pet":"meow.mp3","clean":"click3.mp3","income":"coin.mp3","buy":"coin2.mp3","sell":"coin2.mp3","breed":"breed.mp3","birth":"baby.mp3","level":"level.mp3","discover":"magic.mp3","vote":"click3.mp3","harvest":"click2.mp3","store":"click3.mp3","sit":"click2.mp3","stand":"click2.mp3","follow":"meow.mp3","arrive":"select2.mp3","book":"select.mp3","save":"select2.mp3"}
+const EFFECTS := {"click":"click.mp3","close":"click2.mp3","select":"select.mp3","error":"select2.mp3","care":"meow.mp3","baby":"baby.mp3","feed":"meow.mp3","play":"meow.mp3","yarn":"meow.mp3","pet":"meow.mp3","clean":"click3.mp3","income":"coin.mp3","buy":"coin2.mp3","sell":"coin2.mp3","breed":"breed.mp3","meow2":"meow.mp3","door":"wood.mp3","birth":"baby.mp3","level":"level.mp3","discover":"magic.mp3","vote":"click3.mp3","harvest":"click2.mp3","store":"click3.mp3","sit":"click2.mp3","stand":"click2.mp3","follow":"meow.mp3","arrive":"select2.mp3","book":"select.mp3","save":"select2.mp3"}
 var enabled := false
 var hidden := false
 var unlocked := false
@@ -124,7 +124,7 @@ func _process(_dt: float) -> void:
 		steps.play()
 
 func duck_for_breeding(active: bool) -> void:
-	music_duck = .22 if active else 1.0
+	music_duck = .03 if active else 1.0   # 교배 연출 중엔 배경음악이 거의 안 들리게
 	if not music: return
 	if duck_tween and duck_tween.is_valid(): duck_tween.kill()
 	duck_tween = create_tween()
