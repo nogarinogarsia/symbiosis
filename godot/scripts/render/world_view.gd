@@ -257,11 +257,17 @@ func _build_ground() -> void:
 					geo.indices.append_array([a, bb, d, bb, c, d])
 			parts.append(geo)
 	var grass := _ground_tex(layout.get("ground", {}).get("grass"))
+	var path_tex := _ground_tex(layout.get("ground", {}).get("path"))
 	var mat: Material
-	if grass:
+	splat_on = false
+	if grass and path_tex and Params.MAP_THEME != "christmas":
+		# 잔디 위에 흙길을 마스크로 섞어 그림 (부드럽고 들쭉날쭉한 가장자리, 길끼리 이음새 없음)
+		mat = _splat_material(grass, path_tex, layout.get("roads", []), layout.get("plazas", []))
+		splat_on = mat != null
+	if mat == null and grass:
 		# 배치 파일에 잔디 텍스처가 있으면 그것으로 (약 7칸마다 반복)
 		mat = ToonMat.basic(Color(1, 1, 1), _soft({"map": grass, "map_repeat": Vector2(170.0 / 7, 130.0 / 7)}))
-	else:
+	elif mat == null:
 		mat = ToonMat.basic(Color(1, 1, 1), {"map": _grass_texture(), "map_repeat": Vector2(26, 20)})
 	for part in parts:
 		if not part.positions.is_empty():
@@ -323,7 +329,91 @@ static func _compute_normals(g: ThreeGeo) -> void:
 		g.normals[c] += n
 
 
+## 흙길 마스크: 길·광장 테두리를 부드러운 붓으로 칠한 흑백 그림(1 = 흙). 바닥 셰이더(ground_splat)가 이 값으로 잔디와 흙을 섞는다.
+## 마스크는 MAP_BOUNDS보다 조금 넓은 영역을 덮고(SPLAT_MIN~SPLAT_MAX), SPLAT_PPM 픽셀/칸.
+const SPLAT_MIN := Vector2(-45.0, -40.0)
+const SPLAT_MAX := Vector2(45.0, 35.0)
+const SPLAT_PPM := 6
+const SPLAT_FEATHER := 0.9   # 길 가장자리 바깥으로 값이 0까지 떨어지는 거리(칸)
+var splat_on := false
+
+
+func _splat_material(grass: Texture2D, dirt: Texture2D, roads: Array, plazas: Array) -> ShaderMaterial:
+	var mask := _road_mask(roads, plazas)
+	if mask == null:
+		return null
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/ground_splat.gdshader")
+	m.set_shader_parameter("grass", grass)
+	m.set_shader_parameter("dirt", dirt)
+	m.set_shader_parameter("mask", mask)
+	m.set_shader_parameter("grass_tile", GRASS_TILE)
+	m.set_shader_parameter("dirt_tile", PATH_TILE)
+	m.set_shader_parameter("mask_min", SPLAT_MIN)
+	m.set_shader_parameter("mask_max", SPLAT_MAX)
+	m.set_shader_parameter("slope_uv", SLOPE_UV)
+	m.set_shader_parameter("tex_saturation", GROUND_SATURATION)
+	m.set_shader_parameter("tex_brightness", GROUND_BRIGHTNESS)
+	m.set_shader_parameter("edge", 0.6)
+	return m
+
+
+func _road_mask(roads: Array, plazas: Array) -> ImageTexture:
+	var size := SPLAT_MAX - SPLAT_MIN
+	var W := int(size.x) * SPLAT_PPM
+	var H := int(size.y) * SPLAT_PPM
+	var buf := PackedFloat32Array()
+	buf.resize(W * H)
+	buf.fill(0.0)
+	# 붓: 중심에서 r_in까지 1, r_in~r_out에서 1→0 (가장 큰 값으로 겹침)
+	var stamp := func(cx: float, cz: float, r_in: float, r_out: float) -> void:
+		var px := (cx - SPLAT_MIN.x) * SPLAT_PPM
+		var pz := (cz - SPLAT_MIN.y) * SPLAT_PPM
+		var pr := r_out * SPLAT_PPM
+		var x0 := maxi(0, floori(px - pr))
+		var x1 := mini(W - 1, ceili(px + pr))
+		var z0 := maxi(0, floori(pz - pr))
+		var z1 := mini(H - 1, ceili(pz + pr))
+		var ri := r_in * SPLAT_PPM
+		var span := maxf(pr - ri, 0.001)
+		for iz in range(z0, z1 + 1):
+			var dz := (iz + 0.5) - pz
+			for ix in range(x0, x1 + 1):
+				var dx := (ix + 0.5) - px
+				var d := sqrt(dx * dx + dz * dz)
+				if d >= pr:
+					continue
+				var v := 1.0 if d <= ri else 1.0 - (d - ri) / span
+				var k := iz * W + ix
+				if v > buf[k]:
+					buf[k] = v
+	for road in roads:
+		var pts := []
+		for p in road["pts"]:
+			pts.append(Vector3(p[0], 0, p[1]))
+		if pts.size() < 2:
+			continue
+		var curve := ThreeGeo.CatmullRom.new(pts)
+		var lens: Array = curve._lengths()
+		var w: float = road["w"]
+		var step := 1.0 / SPLAT_PPM   # 픽셀 간격마다 찍어야 띠가 매끈함
+		var n := maxi(2, ceili(lens[lens.size() - 1] / step))
+		for i in n + 1:
+			var p := curve.get_point_at(float(i) / n)
+			stamp.call(p.x, p.z, w / 2 - 0.15, w / 2 + SPLAT_FEATHER)
+	for q in plazas:
+		if q["kind"] == "stone":   # 돌바닥 둘레의 흙 테두리 (예전 1.2칸 흙 고리)
+			stamp.call(q["x"], q["z"], q["r"] + 1.0, q["r"] + 1.2 + SPLAT_FEATHER)
+	var bytes := PackedByteArray()
+	bytes.resize(W * H)
+	for i in W * H:
+		bytes[i] = int(clampf(buf[i], 0.0, 1.0) * 255.0)
+	var img := Image.create_from_data(W, H, false, Image.FORMAT_L8, bytes)
+	return ImageTexture.create_from_image(img)
+
+
 ## 곡선 흙길(부드러운 띠)과 둥근 바닥(광장 돌바닥·잔디 섬·모래 마당)
+## splat_on이면 흙길 띠는 바닥 셰이더가 그리므로 광장 돌바닥 등 둥근 바닥만 만든다
 func _build_roads(roads: Array, plazas: Array) -> void:
 	var mk := func(c) -> ShaderMaterial: return ToonMat.toon(c, {"double_sided": true, "view_bias": ROAD_BIAS})
 	road_mats = {"sand": mk.call(0xe8d3a2), "stone": mk.call(0xeee3cf), "stoneRim": mk.call(0xd9c6a3), "grass": mk.call(0xa9cf6c)}
@@ -355,8 +445,9 @@ func _build_roads(roads: Array, plazas: Array) -> void:
 			"lawn":
 				disc.call(r + 0.3, M["stoneRim"], x, 0.04, z, 0.0)
 				disc.call(r, tex_mat.call(M["grass"], G.get("grass")), x, 0.044, z, GRASS_TILE)
-			"stone":   # 테두리는 흙길로 (키아트: 돌바닥이 고리 길로 이어짐)
-				disc.call(r + (1.2 if M.has("road") else 0.45), M.get("road", M["stoneRim"]), x, 0.03, z, PATH_TILE)
+			"stone":   # 테두리는 흙길로 (키아트: 돌바닥이 고리 길로 이어짐). splat_on이면 테두리는 바닥 마스크에 있음
+				if not splat_on:
+					disc.call(r + (1.2 if M.has("road") else 0.45), M.get("road", M["stoneRim"]), x, 0.03, z, PATH_TILE)
 				disc.call(r, tex_mat.call(M["stone"], G.get("plaza")), x, 0.034, z, PLAZA_TILE)
 			"paw":   # 발바닥 돌 타일 (둥근 그림 한 장, 반복 없음)
 				var paw := _ground_tex(G.get("paw"))
@@ -364,6 +455,8 @@ func _build_roads(roads: Array, plazas: Array) -> void:
 				disc.call(r, m, x, 0.05, z, 0.0)
 			_:
 				disc.call(r, M["sand"], x, 0.022, z, 0.0)
+	if splat_on:
+		return
 	var h_at := func(x: float, z: float) -> float:
 		return maxf(T(x, z), maxf(maxf(ground_mesh_y(x, z), ground_mesh_y(x + 0.18, z)), maxf(maxf(ground_mesh_y(x - 0.18, z), ground_mesh_y(x, z + 0.18)), ground_mesh_y(x, z - 0.18))))
 	for road_index in roads.size():
