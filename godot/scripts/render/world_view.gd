@@ -19,6 +19,11 @@ const PATH_TILE := 3.2
 const PLAZA_TILE := 5.0
 const GRASS_TILE := 7.0
 const ROAD_BIAS := 0.03   # three polygonOffset(-2, -4) 대신: 길·광장을 지형 위에 그림
+## 흙길 가장자리 얼룩 띠(잔디와 섞이는 픽셀 느낌): 그림 한 장(PATH_TILE)을 FRINGE_BLOCKS 칸으로 나눠 칸 단위로 흙을 흩뿌림
+const FRINGE_RES := 512
+const FRINGE_BLOCKS := 64
+const FRINGE_COVER := [0.74, 0.36]   # 안쪽 띠는 빽빽하게, 바깥 띠는 성기게
+const FRINGE_LIFT := 0.012           # 모든 길(0.02~)보다 낮게 → 다른 길 위로는 절대 안 보임
 
 var hooks := {}
 var camera: Camera3D
@@ -366,6 +371,29 @@ func _build_roads(roads: Array, plazas: Array) -> void:
 				disc.call(r, M["sand"], x, 0.022, z, 0.0)
 	var h_at := func(x: float, z: float) -> float:
 		return maxf(T(x, z), maxf(maxf(ground_mesh_y(x, z), ground_mesh_y(x + 0.18, z)), maxf(maxf(ground_mesh_y(x - 0.18, z), ground_mesh_y(x, z + 0.18)), ground_mesh_y(x, z - 0.18))))
+	# 가장자리 얼룩 띠 재질(안쪽·바깥쪽). 흙길 텍스처가 없으면 비어 있음 → 예전처럼 매끈한 띠만
+	var fringe: Array = _fringe_mats(path_tex)
+	# 곡선을 따라 가운데에서 a~b만큼 떨어진 띠(a<b, 음수는 왼쪽). 바닥 격자 사이 높이 중 가장 높은 값에 맞춤 → 절벽·비탈에서 잔디가 길을 뚫고 올라오지 않음
+	var strip := func(curve: ThreeGeo.CatmullRom, n: int, a: float, b: float, mat: Material, lift: float) -> void:
+		var C := maxi(1, ceili((b - a) / 0.35))
+		var g := ThreeGeo.new()
+		for i in n + 1:
+			var p := curve.get_point_at(float(i) / n)
+			var t := curve.get_tangent_at(float(i) / n)
+			for j in C + 1:
+				var off := lerpf(b, a, float(j) / C)
+				var x := p.x - t.z * off
+				var z := p.z + t.x * off
+				var y: float = h_at.call(x, z)
+				g.positions.append(Vector3(x, y, z))
+				g.uvs.append(Vector2(x / PATH_TILE, (-z + SLOPE_UV * y) / PATH_TILE))   # 비탈에서 흙길 무늬 늘어남 방지
+			if i > 0:
+				for j in C:
+					var q := (i - 1) * (C + 1) + j
+					var r := q + C + 1
+					g.indices.append_array([q, q + 1, r, q + 1, r + 1, r])
+		_compute_normals(g)
+		add_child(ToonMat.mesh_node(g, mat, Vector3(0, lift, 0)))
 	for road_index in roads.size():
 		var road: Dictionary = roads[road_index]
 		var road_lift := .02+road_index*.0005
@@ -375,31 +403,81 @@ func _build_roads(roads: Array, plazas: Array) -> void:
 		var curve := ThreeGeo.CatmullRom.new(pts)
 		var lens: Array = curve._lengths()
 		var w: float = road["w"]
-		# 길 띠를 가로로도 촘촘히 나누고, 바닥 격자 사이 높이 중 가장 높은 값에 맞춤 → 절벽·비탈에서 잔디가 길을 뚫고 올라오지 않음
 		var n := maxi(8, ceili(lens[lens.size() - 1] / 0.3))
-		var C := maxi(2, ceili(w / 0.35))
-		var g := ThreeGeo.new()
-		for i in n + 1:
-			var p := curve.get_point_at(float(i) / n)
-			var t := curve.get_tangent_at(float(i) / n)
-			var nx := -t.z * w / 2
-			var nz := t.x * w / 2
-			for j in C + 1:
-				var f := 1.0 - 2.0 * j / C
-				var x := p.x + nx * f
-				var z := p.z + nz * f
-				var y: float = h_at.call(x, z)
-				g.positions.append(Vector3(x, y, z))
-				g.uvs.append(Vector2(x / PATH_TILE, (-z + SLOPE_UV * y) / PATH_TILE))   # 비탈에서 흙길 무늬 늘어남 방지
-			if i > 0:
-				for j in C:
-					var a := (i - 1) * (C + 1) + j
-					var b := a + C + 1
-					g.indices.append_array([a, a + 1, b, a + 1, b + 1, b])
-		_compute_normals(g)
-		add_child(ToonMat.mesh_node(g, road_mat, Vector3(0, road_lift, 0)))
-		for e in [road["pts"][0], road["pts"][road["pts"].size() - 1]]:   # 둥근 끝
+		strip.call(curve, n, -w / 2, w / 2, road_mat, road_lift)
+		var ends := [road["pts"][0], road["pts"][road["pts"].size() - 1]]
+		for e in ends:   # 둥근 끝
 			disc.call(w / 2, road_mat, e[0], road_lift, e[1], PATH_TILE)
+		# 가장자리: 길 양옆에 흙 얼룩 띠 두 겹(안쪽 빽빽, 바깥 성김) → 잔디와 뚝 끊기지 않고 섞여 보임
+		var fw := _fringe_width(w)
+		for k in fringe.size():
+			var lift := FRINGE_LIFT - k * 0.001
+			strip.call(curve, n, w / 2 + k * fw, w / 2 + (k + 1) * fw, fringe[k], lift)
+			strip.call(curve, n, -w / 2 - (k + 1) * fw, -w / 2 - k * fw, fringe[k], lift)
+			for e in ends:
+				disc.call(w / 2 + (k + 1) * fw, fringe[k], e[0], lift, e[1], PATH_TILE)
+	# 돌 광장의 흙길 테두리 바깥에도 같은 얼룩 띠
+	if M.has("road"):
+		for q in plazas:
+			if q["kind"] == "stone":
+				var fw := _fringe_width(2.4)
+				for k in fringe.size():
+					disc.call(q["r"] + 1.2 + (k + 1) * fw, fringe[k], q["x"], FRINGE_LIFT - k * 0.001, q["z"], PATH_TILE)
+
+
+## 얼룩 띠 한 겹의 폭: 길 폭에 비례, 너무 가늘거나 두껍지 않게
+static func _fringe_width(w: float) -> float:
+	return clampf(w * 0.18, 0.3, 0.6)
+
+
+## 흙길 텍스처에서 "군데군데 뚫린" 그림 두 장을 만든다(월드 좌표 반복은 흙길과 똑같아 무늬가 이어짐).
+## 구멍은 FRINGE_BLOCKS 칸 격자 단위라 픽셀아트 바닥처럼 각지게 보임. alpha_test로 잘라 쓴다.
+func _fringe_mats(path_tex: Texture2D) -> Array:
+	if path_tex == null:
+		return []
+	var src: Image = path_tex.get_image()
+	if src == null or src.is_empty():
+		return []
+	src = src.duplicate()
+	if src.is_compressed():
+		src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	src.resize(FRINGE_RES, FRINGE_RES, Image.INTERPOLATE_BILINEAR)
+	var on := Color(1, 1, 1, 1)
+	var off := Color(0, 0, 0, 0)
+	var out := []
+	for cover in FRINGE_COVER:
+		var mask := Image.create(FRINGE_BLOCKS, FRINGE_BLOCKS, false, Image.FORMAT_RGBA8)
+		for by in FRINGE_BLOCKS:
+			for bx in FRINGE_BLOCKS:
+				mask.set_pixel(bx, by, on if _fringe_noise(bx, by) < cover else off)
+		mask.resize(FRINGE_RES, FRINGE_RES, Image.INTERPOLATE_NEAREST)
+		var img := Image.create(FRINGE_RES, FRINGE_RES, false, Image.FORMAT_RGBA8)
+		img.blit_rect_mask(src, mask, Rect2i(0, 0, FRINGE_RES, FRINGE_RES), Vector2i.ZERO)
+		img.generate_mipmaps()
+		out.append(ToonMat.toon(Color(1, 1, 1), _soft({"double_sided": true, "view_bias": ROAD_BIAS, "alpha_test": 0.5, "map": ImageTexture.create_from_image(img)})))
+	return out
+
+
+## 0~1 얼룩값: 이어 붙여도 끊기지 않는(격자 크기로 반복) 덩어리 잡음 + 칸마다 잔 떨림
+static func _fringe_noise(bx: int, by: int) -> float:
+	var hsh := func(x: int, y: int) -> float:
+		return fposmod(sin(float(x) * 127.1 + float(y) * 311.7) * 43758.5453, 1.0)
+	var cell := 8   # 덩어리 하나 = 8칸
+	var L := FRINGE_BLOCKS / cell
+	var fx := float(bx) / cell
+	var fy := float(by) / cell
+	var ix := floori(fx)
+	var iy := floori(fy)
+	var u := smoothstep(0.0, 1.0, fx - ix)
+	var v := smoothstep(0.0, 1.0, fy - iy)
+	var a: float = hsh.call(ix % L, iy % L)
+	var b: float = hsh.call((ix + 1) % L, iy % L)
+	var c: float = hsh.call(ix % L, (iy + 1) % L)
+	var d: float = hsh.call((ix + 1) % L, (iy + 1) % L)
+	var blob := lerpf(lerpf(a, b, u), lerpf(c, d, u), v)
+	var jitter: float = hsh.call(bx + 1000, by + 2000)
+	return blob * 0.6 + jitter * 0.4
 
 
 ## 흙길: 배치 데이터의 사각형들
