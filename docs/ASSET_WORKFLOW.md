@@ -215,21 +215,10 @@ Godot 4.7을 설치하고 저장소를 받은 사람은 `godot/project.godot`을
 
 ---
 
-## 6. 관리자: 처음 한 번 설정 (GitHub ↔ Google Drive)
+## 6. 자동 동기화 (사용 안 함)
 
-GitHub Actions가 Drive를 **읽기 전용**으로 볼 수 있도록 Google Cloud 서비스 계정을 만듭니다. 개인 Google 비밀번호는 쓰지 않습니다.
-
-1. https://console.cloud.google.com 에서 프로젝트 생성 (예: `nyang-asset-sync`)
-2. **APIs & Services → Library → Google Drive API → Enable**
-3. **IAM & Admin → Service Accounts → Create service account** (역할 부여 없이 생성)
-4. 만든 계정 → **Keys → Add key → JSON** → 파일 다운로드 (이 파일은 비밀번호와 같으니 Drive·채팅에 올리지 마세요)
-5. Google Drive에서 에셋 공유 폴더 → **공유** → 서비스 계정 이메일(`…@….iam.gserviceaccount.com`)을 **뷰어**로 추가
-6. 폴더 URL `https://drive.google.com/drive/folders/<이 부분>` 이 폴더 ID
-7. GitHub 저장소 → Settings → Secrets and variables → Actions → **New repository secret**
-   - `GDRIVE_SERVICE_ACCOUNT_JSON`: 4번 JSON 파일 내용 전체
-   - `GDRIVE_FOLDER_ID`: 6번 폴더 ID
-8. Settings → Actions → General → Workflow permissions → **Read and write** + **Allow GitHub Actions to create and approve pull requests** 체크
-9. 이 워크플로 파일이 **기본 브랜치(main)** 에 있어야 30분 주기 실행이 동작합니다. 첫 실행은 Actions → *Drive asset sync* → Run workflow
+GitHub Actions로 Drive를 30분마다 읽어 오던 자동 동기화(Drive asset sync)는 연동 실패 메일이 계속 와서 없앴습니다.
+변환은 아래 7번처럼 담당자가 로컬에서 직접 실행합니다.
 
 ### 용량 참고
 
