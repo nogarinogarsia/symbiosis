@@ -52,7 +52,7 @@ static func cooldown_ms() -> float:
 static func skin_pool(tier: int, theme := "", mode := "") -> Array:
 	if theme == "": theme = MAP_THEME
 	if mode == "": mode = SKIN_POOL_MODE
-	var normal := [["chef","navy","detective","hanbok","monster","pinkmonster"],["wizard","crown","princess","alienglasses"],[]]
+	var normal := [["chef","navy","detective","hanbok","monster","pinkmonster"],["wizard","crown","princess"],[]]   # 외계 선글라스는 외계 민트·라임 털에만 붙음 (CatEngine.roll_bonus)
 	var christmas := [["rudolph","candycane","snowberry","snowman","festivefir"],["nutcracker","midnightrabbit","matchgirl","storybookwolf"],["santa"]]
 	if mode == "all" or (mode == "christmas_all" and theme == "christmas"): return normal[tier]+christmas[tier]
 	return christmas[tier].duplicate() if mode == "split" and theme == "christmas" else normal[tier].duplicate()

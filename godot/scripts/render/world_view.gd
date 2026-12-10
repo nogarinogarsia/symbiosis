@@ -47,6 +47,11 @@ var stick := Vector2.ZERO
 var player: Node3D
 var cam_pos := Vector3.ZERO
 var view_distance := 13.5
+## 마우스 휠 확대·축소: 기본 시야(13.5)가 가운데, 한 칸에 ZOOM_STEP씩 ZOOM_MIN~ZOOM_MAX 배율
+const ZOOM_MIN := 0.8
+const ZOOM_MAX := 1.2
+const ZOOM_STEP := 0.1
+var zoom := 1.0
 var orbit := 0.0
 var follow_cat_id = null
 var location_key := ""
@@ -59,6 +64,10 @@ var npc_row_z := -14.0
 var npcs_built := false
 var pen_level := 1
 var litter_tray: Node3D
+const LITTER_SCALE := 1.5   # 화장실 전체(모델·밟는 높이·클릭 범위·배설물) 크기 배율
+const LITTER_MODEL := "res://assets/web/models/props/cat_litter_sandbox.glb"
+const LITTER_MODEL_SIZE := Vector2(1.249, 1.228)   # 모델 가로·세로 (m)
+const LITTER_SAND := Vector3(0.39, 0.202, 0.39)     # 모델 모래: 가로 반폭·윗면 높이·세로 반폭 (m)
 var litter_piles: Node3D
 var litter_label: LabelSprite
 var litter_key = null
@@ -260,11 +269,17 @@ func _build_ground() -> void:
 					geo.indices.append_array([a, bb, d, bb, c, d])
 			parts.append(geo)
 	var grass := _ground_tex(layout.get("ground", {}).get("grass"))
+	var path_tex := _ground_tex(layout.get("ground", {}).get("path"))
 	var mat: Material
-	if grass:
+	splat_on = false
+	if grass and path_tex and Params.MAP_THEME != "christmas":
+		# 맵 편집기와 같은 바닥: 잔디 위에 흙길을 마스크로 섞어 그림 (길·광장 테두리가 부드럽게 번짐)
+		mat = _splat_material(grass, path_tex, layout.get("roads", []), layout.get("plazas", []))
+		splat_on = mat != null
+	if mat == null and grass:
 		# 배치 파일에 잔디 텍스처가 있으면 그것으로 (약 7칸마다 반복)
 		mat = ToonMat.basic(Color(1, 1, 1), _soft({"map": grass, "map_repeat": Vector2(170.0 / 7, 130.0 / 7)}))
-	else:
+	elif mat == null:
 		mat = ToonMat.basic(Color(1, 1, 1), {"map": _grass_texture(), "map_repeat": Vector2(26, 20)})
 	for part in parts:
 		if not part.positions.is_empty():
@@ -327,6 +342,88 @@ static func _compute_normals(g: ThreeGeo) -> void:
 
 
 ## 곡선 흙길(부드러운 띠)과 둥근 바닥(광장 돌바닥·잔디 섬·모래 마당)
+## 흙길 마스크 바닥 (맵 편집기 12/8 빌드와 같은 값)
+const SPLAT_MIN := Vector2(-45.0, -40.0)
+const SPLAT_MAX := Vector2(45.0, 35.0)
+const SPLAT_PPM := 6           # 마스크 1m당 화소 수
+const SPLAT_FEATHER := 0.9     # 길 가장자리가 잔디로 번지는 폭 (m)
+var splat_on := false
+
+
+func _splat_material(grass: Texture2D, dirt: Texture2D, roads: Array, plazas: Array) -> ShaderMaterial:
+	var mask := _road_mask(roads, plazas)
+	if mask == null:
+		return null
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/ground_splat.gdshader")
+	m.set_shader_parameter("grass", grass)
+	m.set_shader_parameter("dirt", dirt)
+	m.set_shader_parameter("mask", mask)
+	m.set_shader_parameter("grass_tile", GRASS_TILE)
+	m.set_shader_parameter("dirt_tile", PATH_TILE)
+	m.set_shader_parameter("mask_min", SPLAT_MIN)
+	m.set_shader_parameter("mask_max", SPLAT_MAX)
+	m.set_shader_parameter("slope_uv", SLOPE_UV)
+	m.set_shader_parameter("tex_saturation", GROUND_SATURATION)
+	m.set_shader_parameter("tex_brightness", GROUND_BRIGHTNESS)
+	m.set_shader_parameter("edge", 0.6)
+	return m
+
+
+## 길·돌 광장 테두리를 흑백 마스크로 (1 = 흙, 0 = 잔디, 가장자리는 SPLAT_FEATHER만큼 점점 옅어짐)
+func _road_mask(roads: Array, plazas: Array) -> ImageTexture:
+	var size := SPLAT_MAX - SPLAT_MIN
+	var W := int(size.x) * SPLAT_PPM
+	var H := int(size.y) * SPLAT_PPM
+	var buf := PackedFloat32Array()
+	buf.resize(W * H)
+	buf.fill(0.0)
+	var stamp := func(cx: float, cz: float, r_in: float, r_out: float) -> void:
+		var px := (cx - SPLAT_MIN.x) * SPLAT_PPM
+		var pz := (cz - SPLAT_MIN.y) * SPLAT_PPM
+		var pr := r_out * SPLAT_PPM
+		var x0 := maxi(0, floori(px - pr))
+		var x1 := mini(W - 1, ceili(px + pr))
+		var z0 := maxi(0, floori(pz - pr))
+		var z1 := mini(H - 1, ceili(pz + pr))
+		var ri := r_in * SPLAT_PPM
+		var span := maxf(pr - ri, 0.001)
+		for iz in range(z0, z1 + 1):
+			var dz := (iz + 0.5) - pz
+			for ix in range(x0, x1 + 1):
+				var dx := (ix + 0.5) - px
+				var d := sqrt(dx * dx + dz * dz)
+				if d >= pr:
+					continue
+				var v := 1.0 if d <= ri else 1.0 - (d - ri) / span
+				var k := iz * W + ix
+				if v > buf[k]:
+					buf[k] = v
+	for road in roads:
+		var pts := []
+		for p in road["pts"]:
+			pts.append(Vector3(p[0], 0, p[1]))
+		if pts.size() < 2:
+			continue
+		var curve := ThreeGeo.CatmullRom.new(pts)
+		var lens: Array = curve._lengths()
+		var w: float = road["w"]
+		var step := 1.0 / SPLAT_PPM
+		var n := maxi(2, ceili(lens[lens.size() - 1] / step))
+		for i in n + 1:
+			var p := curve.get_point_at(float(i) / n)
+			stamp.call(p.x, p.z, w / 2 - 0.15, w / 2 + SPLAT_FEATHER)
+	for q in plazas:
+		if q["kind"] == "stone":
+			stamp.call(q["x"], q["z"], q["r"] + 1.0, q["r"] + 1.2 + SPLAT_FEATHER)
+	var bytes := PackedByteArray()
+	bytes.resize(W * H)
+	for i in W * H:
+		bytes[i] = int(clampf(buf[i], 0.0, 1.0) * 255.0)
+	var img := Image.create_from_data(W, H, false, Image.FORMAT_L8, bytes)
+	return ImageTexture.create_from_image(img)
+
+
 func _build_roads(roads: Array, plazas: Array) -> void:
 	var mk := func(c) -> ShaderMaterial: return ToonMat.toon(c, {"double_sided": true, "view_bias": ROAD_BIAS})
 	road_mats = {"sand": mk.call(0xe8d3a2), "stone": mk.call(0xeee3cf), "stoneRim": mk.call(0xd9c6a3), "grass": mk.call(0xa9cf6c)}
@@ -358,8 +455,9 @@ func _build_roads(roads: Array, plazas: Array) -> void:
 			"lawn":
 				disc.call(r + 0.3, M["stoneRim"], x, 0.04, z, 0.0)
 				disc.call(r, tex_mat.call(M["grass"], G.get("grass")), x, 0.044, z, GRASS_TILE)
-			"stone":   # 테두리는 흙길로 (키아트: 돌바닥이 고리 길로 이어짐)
-				disc.call(r + (1.2 if M.has("road") else 0.45), M.get("road", M["stoneRim"]), x, 0.03, z, PATH_TILE)
+			"stone":   # 테두리는 흙길로 (키아트: 돌바닥이 고리 길로 이어짐). 마스크 바닥이면 테두리는 바닥에 이미 그려져 있음
+				if not splat_on:
+					disc.call(r + (1.2 if M.has("road") else 0.45), M.get("road", M["stoneRim"]), x, 0.03, z, PATH_TILE)
 				disc.call(r, tex_mat.call(M["stone"], G.get("plaza")), x, 0.034, z, PLAZA_TILE)
 			"paw":   # 발바닥 돌 타일 (둥근 그림 한 장, 반복 없음)
 				var paw := _ground_tex(G.get("paw"))
@@ -367,6 +465,8 @@ func _build_roads(roads: Array, plazas: Array) -> void:
 				disc.call(r, m, x, 0.05, z, 0.0)
 			_:
 				disc.call(r, M["sand"], x, 0.022, z, 0.0)
+	if splat_on:   # 흙길은 바닥 마스크로 그렸으니 따로 띠를 깔지 않음
+		return
 	var h_at := func(x: float, z: float) -> float:
 		return maxf(T(x, z), maxf(maxf(ground_mesh_y(x, z), ground_mesh_y(x + 0.18, z)), maxf(maxf(ground_mesh_y(x - 0.18, z), ground_mesh_y(x, z + 0.18)), ground_mesh_y(x, z - 0.18))))
 	for road_index in roads.size():
@@ -462,6 +562,7 @@ func _load_props(props: Array) -> void:
 			clickables.append(object)
 	ambient.set_props(prop_objects)
 	_bake_pen_tops()
+	_bake_stairs()
 
 
 ## 에셋 높이: 지형 높이 + 마당 잔디 두께. 축대·계단은 경계에 걸치므로 아래층 높이에 세움
@@ -1045,11 +1146,31 @@ func _build_litter_tray() -> void:
 		_box(.14, .2, 1.4, 0x9cbda6, x, .12, 0, tray)
 	for z in [-.65, .65]:
 		_box(2.1, .2, .14, 0x9cbda6, 0, .12, z, tray)
+	_dress_litter_tray(tray)
+	tray.scale = Vector3.ONE * LITTER_SCALE
 	add_child(tray)
 	litter_tray = tray
 	litter_piles = ToonMat.group()
 	tray.add_child(litter_piles)
 	_bake_pen_tops()
+
+
+## 화장실 모델(cat_litter_sandbox.glb)을 입힌다. 위 상자들은 숨겨서 남겨 두므로
+## 위치·밟는 높이·클릭 범위는 예전과 똑같고, 모델은 상자 자리(2.1 × 1.4) 안에 맞춰 보이기만 한다.
+func _dress_litter_tray(tray: Node3D) -> void:
+	if not ResourceLoader.exists(LITTER_MODEL): return
+	var scene = AssetPreload.get_resource(LITTER_MODEL)
+	if not scene is PackedScene: return
+	var model: Node3D = scene.instantiate()
+	Props.toonify(model)
+	for box in tray.get_children():
+		if box is MeshInstance3D: box.visible = false
+	var s := minf(2.1 / LITTER_MODEL_SIZE.x, 1.4 / LITTER_MODEL_SIZE.y)
+	model.scale = Vector3.ONE * s
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		mi.set_meta("visual_only", true)
+	tray.add_child(model)
+	tray.set_meta("sand", Vector3(LITTER_SAND.x * s, LITTER_SAND.y * s, LITTER_SAND.z * s))
 
 
 ## 우리집 마당의 디딤돌·화장실 윗면을 높이표에 더한다: 고양이·집사가 파묻히지 않고 위로 밟고 지나가게
@@ -1071,7 +1192,7 @@ func _bake_pen_tops() -> void:
 	for node in nodes:
 		var faces := PackedVector3Array()
 		for mi in node.find_children("*", "MeshInstance3D", true, false):
-			if mi.mesh == null: continue
+			if mi.mesh == null or mi.has_meta("visual_only"): continue
 			var xf: Transform3D = mi.global_transform
 			for v in mi.mesh.get_faces(): faces.append(xf * v)
 		if faces.is_empty(): continue
@@ -1093,9 +1214,68 @@ func _bake_pen_tops() -> void:
 	surf["data"] = data
 
 
+## 계단 모델 디딤판 높이 (집사·고양이가 계단 표면 위로 걷게)
+const STAIR_INNER := 0.36   # 모델 폭 중 걷는 가운데 부분 (양옆 돌 벽 제외), 중심에서 폭 비율
+const STAIR_NEAR := 0.6     # 계단 앞뒤로 높이를 부드럽게 이어 주는 거리 (m)
+var _stairs: Array = []
+
+
+func _bake_stairs() -> void:
+	_stairs = []
+	for o in prop_objects:
+		if not is_instance_valid(o) or o.get_meta("prop", {}).get("asset", "") != "stone_wood_steps": continue
+		var inv: Transform3D = o.global_transform.affine_inverse()
+		var faces := PackedVector3Array()
+		var local := AABB()
+		var first := true
+		for mi in o.find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh == null: continue
+			var xf: Transform3D = mi.global_transform
+			for v in mi.mesh.get_faces():
+				var wv: Vector3 = xf * v
+				faces.append(wv)
+				var lv: Vector3 = inv * wv
+				if first: local = AABB(lv, Vector3.ZERO); first = false
+				else: local = local.expand(lv)
+		if faces.is_empty(): continue
+		var box := AABB(faces[0], Vector3.ZERO)
+		for v in faces: box = box.expand(v)
+		var tm := TriangleMesh.new()
+		tm.create_from_faces(faces)
+		_stairs.append({"tm": tm, "inv": inv, "box": box, "local": local, "scale": o.global_transform.basis.get_scale().x})
+
+
+## 계단 디딤판 위 높이. 계단 가운데가 아니면 -INF
+func stair_y(x: float, z: float) -> float:
+	for s in _stairs:
+		var box: AABB = s["box"]
+		if x < box.position.x or x > box.end.x or z < box.position.z or z > box.end.z: continue
+		var lp: Vector3 = s["inv"] * Vector3(x, 0, z)
+		var loc: AABB = s["local"]
+		if absf(lp.x - loc.get_center().x) > loc.size.x * STAIR_INNER: continue
+		var hit: Dictionary = s["tm"].intersect_segment(Vector3(x, box.end.y + 0.1, z), Vector3(x, box.position.y - 0.1, z))
+		if not hit.is_empty(): return hit["position"].y
+	return -INF
+
+
+## 계단 근처인지 (높이를 부드럽게 따라갈지)
+func near_stair(x: float, z: float) -> bool:
+	for s in _stairs:
+		if s["box"].grow(STAIR_NEAR).has_point(Vector3(x, s["box"].get_center().y, z)): return true
+	return false
+
+
+## 서 있는 높이: 지형, 계단 디딤판이 더 높으면 그 위
+func stand_y(x: float, z: float) -> float:
+	var y := T(x, z)
+	var sy := stair_y(x, z)
+	if sy > y and sy < y + 1.0: y = sy
+	return y
+
+
 ## 집사 발 높이: 지형 + (우리집 마당 안이면) 디딤돌·화장실·집 바닥 같은 윗면
 func walk_y(x: float, z: float) -> float:
-	var y := T(x, z)
+	var y := stand_y(x, z)
 	if pens.has("mine"):
 		var pen: Dictionary = pens["mine"]
 		var top := _surface_y(pen, x, z)
@@ -1119,7 +1299,13 @@ func sync_litter(state: Dictionary) -> void:
 		var rng := Rng.new(item["seed"])
 		var px := rng.range_f(-.75, .75)
 		var pz := rng.range_f(-.4, .4)
-		var pile := ToonMat.group(Vector3(px, .3, pz))
+		var py := .3
+		if litter_tray.has_meta("sand"):   # 화장실 모델의 모래 위에 놓이게
+			var sand: Vector3 = litter_tray.get_meta("sand")
+			px *= sand.x * .8 / .75
+			pz *= sand.z * .8 / .4
+			py = sand.y
+		var pile := ToonMat.group(Vector3(px, py, pz))
 		pile.set_meta("cleanCatId", item["catId"])
 		for i in 3:
 			pile.add_child(ToonMat.mesh_node(CatModel._cached("pile%d" % i, func(): return ThreeGeo.sphere(.14 - i * .035, 10, 8)), ToonMat.toon(0x987252), Vector3(i * .015, i * .1, 0), Vector3(1, .65, 1)))
@@ -1129,7 +1315,8 @@ func sync_litter(state: Dictionary) -> void:
 	if total:   # 치울 것이 있을 때만, 우리집 가까이 왔을 때만
 		# 신분표 알약과 같은 모양의 알약 하나에 빗자루·글자·개수를 함께
 		litter_label = LabelSprite.make_pills([["🧹 청소 %d" % total, "#fff3dc", UIKit.INK, UIKit.LINE]], .62)
-		litter_label.position = Vector3(0, 1.6, 0)
+		litter_label.position = Vector3(0, 1.6 / LITTER_SCALE, 0)   # 화장실이 커져도 글자 크기·높이는 그대로
+		litter_label.scale /= LITTER_SCALE
 		litter_tray.add_child(litter_label)
 		_near(litter_label, "tray", 2.8)
 	if state["items"].is_empty():
@@ -1277,6 +1464,10 @@ var _right_route_at := Vector2(-999, -999)
 
 
 func handle_pointer(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		var step := -ZOOM_STEP if event.button_index == MOUSE_BUTTON_WHEEL_UP else ZOOM_STEP
+		zoom = clampf(snappedf(zoom + step, 0.01), ZOOM_MIN, ZOOM_MAX)
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		if event.pressed:
 			_right_fx_at = Vector2(-999, -999)
@@ -1775,7 +1966,7 @@ func _process(delta: float) -> void:
 	var followed = cat_objs.get(follow_cat_id) if follow_cat_id != null else null
 	var anchor: Vector3 = followed["holder"].position if followed != null else player.position
 	cam_pos = cam_pos.lerp(anchor, 1 - exp(-dt * 4))
-	view_distance = lerpf(view_distance, 7.5 if followed != null else 13.5, 1 - exp(-dt * 4))
+	view_distance = lerpf(view_distance, 7.5 if followed != null else 13.5 * zoom, 1 - exp(-dt * 4))
 	# 세로 화면(모바일)은 가로 시야를 고정해 마을이 너무 확대되지 않게
 	var vps := get_viewport().get_visible_rect().size
 	var portrait := vps.y > vps.x
@@ -1888,7 +2079,8 @@ func _move_player(dt: float, t: float) -> void:
 		_try_move(dx * spd, 0)
 		_try_move(0, dz * spd)
 		if activities.seated: activities.update_seated(dt); return
-		p.position.y = walk_y(p.position.x, p.position.z)   # 계단·층 높이, 디딤돌·화장실 윗면 따라가기
+		var wy := walk_y(p.position.x, p.position.z)   # 계단·층 높이, 디딤돌·화장실 윗면 따라가기
+		p.position.y = lerpf(p.position.y, wy, minf(1, dt * 14)) if near_stair(p.position.x, p.position.z) else wy
 		var ang := atan2(dx, dz)
 		var da := ang - p.rotation.y
 		da = atan2(sin(da), cos(da))

@@ -24,9 +24,11 @@ static func options(game: GameState,owned_id: String) -> Dictionary:
 			else: _add(choices,phenotype,partner["id"],chance)
 		if same:
 			for special in CatEngine.SPECIAL_KEYS: _add(choices,special,partner["id"],fur_chance/4)
+			var alien_share := fur_chance*CatEngine.ALIEN_KEYS.size()/CatEngine.SPECIAL_KEYS.size()
+			_add(choices,"costume:alienglasses",partner["id"],alien_share)
 			for tier in 3:
 				var pool := Params.skin_pool(tier)
-				for costume in pool: _add(choices,"costume:"+costume,partner["id"],float(Params.BONUS[own["grade"]][tier+1])/pool.size())
+				for costume in pool: _add(choices,"costume:"+costume,partner["id"],(1-alien_share)*float(Params.BONUS[own["grade"]][tier+1])/pool.size())
 	return choices
 
 static func _add(choices: Dictionary,key: String,partner: String,chance: float) -> void:

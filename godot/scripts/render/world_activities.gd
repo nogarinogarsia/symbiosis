@@ -277,7 +277,7 @@ func _move_cat(id: String,goal: Vector3,dt: float,time: float) -> void:
 		var free = Navigation.free_point(start,world.colliders,WorldView.BOUNDS)
 		if free != null:
 			start = free
-			holder.position = Vector3(start.x,world.T(start.x,start.y),start.y)
+			holder.position = Vector3(start.x,world.stand_y(start.x,start.y),start.y)
 	var end := Vector2(goal.x,goal.z)
 	if not Navigation.segment_clear(start,end,world.colliders,.3):
 		var route: Dictionary = routes.get(id,{"at":-100.0,"points":[]})
@@ -293,7 +293,8 @@ func _move_cat(id: String,goal: Vector3,dt: float,time: float) -> void:
 		var pace := WorldView.PLAYER_SPEED+clampf(direction.length()-.5,0,2.0)*.5
 		var point := start.move_toward(end,dt*pace)
 		if Navigation.segment_clear(start,point,world.colliders,.3) and _walker_body_clear(point,id):
-			holder.position = Vector3(point.x,world.T(point.x,point.y),point.y)
+			var cy: float = world.stand_y(point.x,point.y)
+			holder.position = Vector3(point.x,lerpf(holder.position.y,cy,minf(1,dt*14)) if world.near_stair(point.x,point.y) else cy,point.y)
 			holder.rotation.y = lerp_angle(holder.rotation.y,atan2(direction.x,direction.y),minf(1,dt*10))
 	var actual_speed := Vector2(holder.position.x,holder.position.z).distance_to(start)/maxf(dt,.001)
 	moving = actual_speed>.05

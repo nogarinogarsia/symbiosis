@@ -338,20 +338,19 @@ func test_plaza_bench_back_path_is_walkable() -> void:
 		var box = Props.collider(prop)
 		if box != null: obstacles.append(box)
 	var bounds := {"minX": -40.0, "maxX": 40.0, "minZ": -34.0, "maxZ": 27.0}
-	var behind := Vector2(-4.3, 10.3)
+	# 맵 편집기 12/8 배치: 광장 반지름 10.5, 서쪽 벤치 (-4.74, 9.87) · 동쪽 화단 (5.2, 10.06) · 동쪽 벤치 (7.34, 8.28)
+	var behind := Vector2(-6.54, 9.27)
 	check(Navigation.segment_clear(behind, behind, obstacles), "광장 벤치 뒤 통로가 비어 있음")
 	check(not Navigation.find_path(behind, Vector2(2.0, 9.0), obstacles, bounds).is_empty(), "벤치 뒤에서 광장으로 나갈 수 있음")
 	# 벤치와 비스듬한 돌담 사이 틈: 돌린 AABB가 아니라 자기 방향 직사각형으로 막아서 지나갈 수 있음
-	var gap := Vector2(-5.5, 9.6)
-	check(Navigation.segment_clear(gap, gap, obstacles, 0.4), "벤치와 돌담 사이 틈이 비어 있음")
-	check(not Navigation.find_path(gap, behind, obstacles, bounds).is_empty(), "틈에서 벤치 뒤로 이어짐")
-	check(not Navigation.segment_clear(Vector2(-3.8, 8.0), Vector2(-3.8, 8.0), obstacles, 0.4), "벤치 자리는 여전히 막힘")
+	check(Navigation.segment_clear(behind, behind, obstacles, 0.4), "벤치와 돌담 사이 틈이 비어 있음")
+	check(not Navigation.segment_clear(Vector2(-4.74, 9.87), Vector2(-4.74, 9.87), obstacles, 0.4), "벤치 자리는 여전히 막힘")
 	# 동쪽 화분 아래 ~ 돌담 사이: 화분도 자기 방향 직사각형으로 막아서 사람·산책 고양이 모두 지나감
-	var east := Vector2(5.0, 10.3)
+	var east := Vector2(5.6, 10.86)
 	for r in [0.4, 0.42]:
 		check(Navigation.segment_clear(east, east, obstacles, r), "동쪽 화분 아래 빈자리 (반지름 %.2f)" % r)
-	check(not Navigation.find_path(east, Vector2(7.6, 8.2), obstacles, bounds).is_empty(), "화분 아래에서 벤치 옆으로 이어짐")
-	check(not Navigation.segment_clear(Vector2(4.7, 9.2), Vector2(4.7, 9.2), obstacles, 0.4), "화분 자리는 여전히 막힘")
+	check(not Navigation.find_path(east, Vector2(9.14, 8.08), obstacles, bounds).is_empty(), "화분 아래에서 벤치 옆으로 이어짐")
+	check(not Navigation.segment_clear(Vector2(5.2, 10.06), Vector2(5.2, 10.06), obstacles, 0.4), "화분 자리는 여전히 막힘")
 
 
 func test_map_house_names_and_explicit_bench_prompt() -> void:

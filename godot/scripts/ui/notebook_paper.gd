@@ -7,6 +7,7 @@ var seam_override := Color.TRANSPARENT
 var leaf_accent := false
 var ornaments := true
 var reserve_header_end := false
+var pocket_checker := true   # 도감 종이 오른쪽 위 체크무늬 (데스크톱은 계단처럼 깨져 보여서 끔)
 var header_rule_y := 74.0
 static var traced_points := {}
 const SIDE: Texture2D = preload("res://assets/ui/reference/side-bookmark.svg")
@@ -79,7 +80,7 @@ func _draw() -> void:
 			draw_line(Vector2(-9, y), Vector2(10, y), Color("#b78c52"), 5, true)
 			draw_line(Vector2(-8, y - 1), Vector2(8, y - 1), Color("#e4bc7c"), 2, true)
 
-	elif kind == "pocket":
+	elif kind == "pocket" and pocket_checker:
 		for y in 4:
 			for x in 6:
 				var p := Vector2(size.x - 113 + x * 14, 10 + y * 11)

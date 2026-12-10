@@ -45,6 +45,11 @@ func show_cat(cat: Dictionary, rect: TextureRect) -> void:
 	_cam.size = 1.75 if baby else 2.12
 
 
+## 끌어서 돌리기 (화면 가로 이동 픽셀만큼)
+func spin(dx: float) -> void:
+	if is_instance_valid(_model): _model.rotation.y += dx * 0.012
+
+
 func stop() -> void:
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if is_instance_valid(_model): _model.queue_free()

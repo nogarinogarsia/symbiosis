@@ -26,6 +26,11 @@
           "duration": 2.0999999046325684,
           "loop": false,
           "returnTo": "Idle"
+        },
+        {
+          "name": "Walk",
+          "duration": 0.9166666666666667,
+          "loop": true
         }
       ],
       "wave": {
@@ -52,7 +57,19 @@
         "method": "Clone the base color map, replace its source with the smile PNG, and assign it to material.map during Wave. Restore the original map on Idle."
       },
       "tris": 6195,
-      "fileSize": 5029320
+      "fileSize": 5219636,
+      "walkSpeed": 0.96,
+      "walk": {
+        "stepDistance": 0.44,
+        "cycleDistance": 0.88,
+        "inPlace": true,
+        "contactPhase": {
+          "left": 0.0,
+          "right": 0.5
+        },
+        "crossfadeSeconds": 0.24,
+        "cycleSeconds": 0.9166666666666667
+      }
     },
     {
       "id": "npc_02",
@@ -79,6 +96,11 @@
           "duration": 3,
           "loop": false,
           "returnTo": "Idle"
+        },
+        {
+          "name": "Walk",
+          "duration": 0.9166666666666667,
+          "loop": true
         }
       ],
       "wave": {
@@ -105,7 +127,19 @@
         "method": "Clone the base color map, replace its source with the smile PNG, and assign it to material.map during Wave. Restore the original map on Idle."
       },
       "tris": 8757,
-      "fileSize": 4122864
+      "fileSize": 4243832,
+      "walkSpeed": 0.96,
+      "walk": {
+        "stepDistance": 0.44,
+        "cycleDistance": 0.88,
+        "inPlace": true,
+        "contactPhase": {
+          "left": 0.0,
+          "right": 0.5
+        },
+        "crossfadeSeconds": 0.24,
+        "cycleSeconds": 0.9166666666666667
+      }
     },
     {
       "id": "npc_04",
@@ -132,6 +166,11 @@
           "duration": 3,
           "loop": false,
           "returnTo": "Idle"
+        },
+        {
+          "name": "Walk",
+          "duration": 0.9166666666666667,
+          "loop": true
         }
       ],
       "wave": {
@@ -157,8 +196,20 @@
         ],
         "method": "Clone the base color map, replace its source with the smile PNG, and assign it to material.map during Wave. Restore the original map on Idle."
       },
-      "tris": 21881,
-      "fileSize": 5880224
+      "tris": 19081,
+      "fileSize": 6075652,
+      "walkSpeed": 0.96,
+      "walk": {
+        "stepDistance": 0.44,
+        "cycleDistance": 0.88,
+        "inPlace": true,
+        "contactPhase": {
+          "left": 0.0,
+          "right": 0.5
+        },
+        "crossfadeSeconds": 0.24,
+        "cycleSeconds": 0.9166666666666667
+      }
     },
     {
       "id": "npc_05",
@@ -185,6 +236,11 @@
           "duration": 3,
           "loop": false,
           "returnTo": "Idle"
+        },
+        {
+          "name": "Walk",
+          "duration": 0.9166666666666667,
+          "loop": true
         }
       ],
       "wave": {
@@ -210,8 +266,20 @@
         ],
         "method": "Clone the base color map, replace its source with the smile PNG, and assign it to material.map during Wave. Restore the original map on Idle."
       },
-      "tris": 21584,
-      "fileSize": 5318472
+      "tris": 17762,
+      "fileSize": 5629304,
+      "walkSpeed": 0.96,
+      "walk": {
+        "stepDistance": 0.44,
+        "cycleDistance": 0.88,
+        "inPlace": true,
+        "contactPhase": {
+          "left": 0.0,
+          "right": 0.5
+        },
+        "crossfadeSeconds": 0.24,
+        "cycleSeconds": 0.9166666666666667
+      }
     },
     {
       "id": "npc_06",
@@ -238,6 +306,11 @@
           "duration": 2.0999999046325684,
           "loop": false,
           "returnTo": "Idle"
+        },
+        {
+          "name": "Walk",
+          "duration": 0.9166666666666667,
+          "loop": true
         }
       ],
       "wave": {
@@ -263,8 +336,20 @@
         ],
         "method": "Clone the base color map, replace its source with the smile PNG, and assign it to material.map during Wave. Restore the original map on Idle."
       },
-      "tris": 24019,
-      "fileSize": 8044748
+      "tris": 21783,
+      "fileSize": 8225536,
+      "walkSpeed": 0.96,
+      "walk": {
+        "stepDistance": 0.44,
+        "cycleDistance": 0.88,
+        "inPlace": true,
+        "contactPhase": {
+          "left": 0.0,
+          "right": 0.5
+        },
+        "crossfadeSeconds": 0.24,
+        "cycleSeconds": 0.9166666666666667
+      }
     },
     {
       "id": "npc_07",
@@ -291,6 +376,11 @@
           "duration": 2.0999999046325684,
           "loop": false,
           "returnTo": "Idle"
+        },
+        {
+          "name": "Walk",
+          "duration": 0.9166666666666667,
+          "loop": true
         }
       ],
       "wave": {
@@ -316,8 +406,20 @@
         ],
         "method": "Clone the base color map, replace its source with the smile PNG, and assign it to material.map during Wave. Restore the original map on Idle."
       },
-      "tris": 45929,
-      "fileSize": 4701064
+      "tris": 24430,
+      "fileSize": 4111672,
+      "walkSpeed": 0.96,
+      "walk": {
+        "stepDistance": 0.44,
+        "cycleDistance": 0.88,
+        "inPlace": true,
+        "contactPhase": {
+          "left": 0.0,
+          "right": 0.5
+        },
+        "crossfadeSeconds": 0.24,
+        "cycleSeconds": 0.9166666666666667
+      }
     },
     {
       "id": "npc_08",
@@ -344,6 +446,11 @@
           "duration": 2.0999999046325684,
           "loop": false,
           "returnTo": "Idle"
+        },
+        {
+          "name": "Walk",
+          "duration": 0.9166666666666667,
+          "loop": true
         }
       ],
       "wave": {
@@ -369,8 +476,20 @@
         ],
         "method": "Clone the base color map, replace its source with the smile PNG, and assign it to material.map during Wave. Restore the original map on Idle."
       },
-      "tris": 34366,
-      "fileSize": 4143116
+      "tris": 31042,
+      "fileSize": 4144488,
+      "walkSpeed": 0.96,
+      "walk": {
+        "stepDistance": 0.44,
+        "cycleDistance": 0.88,
+        "inPlace": true,
+        "contactPhase": {
+          "left": 0.0,
+          "right": 0.5
+        },
+        "crossfadeSeconds": 0.24,
+        "cycleSeconds": 0.9166666666666667
+      }
     }
   ]
 }

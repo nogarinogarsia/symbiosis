@@ -274,6 +274,13 @@ func _ready() -> void:
 
 
 ## 창 크기에 맞춰 UI 배율을 정함: 가로 화면은 논리 900×506, 세로 화면은 논리 너비 470
+## 상세보기 큰 고양이: 누른 채 좌우로 끌면 돌려 볼 수 있음
+func _on_showcase_input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		live_showcase.spin(e.relative.x)
+		cat_showcase.accept_event()
+
+
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		# 창(게시판 등)이 나중에 추가돼도 반짝임이 항상 맨 위에 보이게
@@ -596,7 +603,9 @@ func _build_layout() -> void:
 	cat_showcase = TextureRect.new()
 	cat_showcase.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cat_showcase.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	cat_showcase.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cat_showcase.mouse_filter = Control.MOUSE_FILTER_STOP
+	cat_showcase.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	cat_showcase.gui_input.connect(_on_showcase_input)
 	cat_showcase.visible = false
 	add_child(cat_showcase)
 	live_showcase = LiveShowcase.new()
@@ -1183,6 +1192,7 @@ func _layout_panel_deco() -> void:
 	panel_paper.reserve_header_end = home
 	panel_paper.header_rule_y = 88 if narrow else 86
 	panel_paper.kind = "pocket" if U["tab"] == "dex" and U["dexSel"] == null else "notebook"
+	panel_paper.pocket_checker = narrow
 	panel_paper.position = panel.position
 	panel_paper.size = panel.size
 	panel_paper.queue_redraw()
@@ -2518,16 +2528,25 @@ func _dex_view() -> void:
 		entries = entries.filter(func(e): return e["costume"])
 	var shown := entries
 	panel_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
-	_head("📖", "고양이 도감" if narrow else "고양이 도감 · 발견 %d종" % tot["found"])
+	_head("📖", "고양이 도감")
 	var chips := [UIKit.chip("전체", U["dexGrade"] is int and U["dexGrade"] == -1, func(): U["dexGrade"] = -1; U["dexPage"] = 1; render())]
 	for i in Params.GRADES.size():
 		var gi := i
-		chips.append(UIKit.chip(Params.GRADES[i], U["dexGrade"] is int and U["dexGrade"] == i, func(): U["dexGrade"] = gi; U["dexPage"] = 1; render()))
+		var grade_chip := UIKit.chip(Params.GRADES[i], U["dexGrade"] is int and U["dexGrade"] == i, func(): U["dexGrade"] = gi; U["dexPage"] = 1; render())
+		if not narrow: _grade_chip_colors(grade_chip, i, U["dexGrade"] is int and U["dexGrade"] == i)
+		chips.append(grade_chip)
 
 	var special_chip := UIKit.chip("스페셜",U["dexGrade"] is String and U["dexGrade"] == "S",func(): U["dexGrade"] = "S"; U["dexPage"] = 1; render())
 	special_chip.add_theme_stylebox_override("normal",UIKit.sb("#d9b48b" if U["dexGrade"] is String else "#efd5bb",99,0,UIKit.LINE,Vector4(10,3,10,3)))
-	chips.append(special_chip)
-	panel_head.add_child(UIKit.row(chips, 4))
+	if narrow:
+		chips.append(special_chip)
+		panel_head.add_child(UIKit.row(chips, 4))
+	else:
+		# 등급 필은 왼쪽, 스페셜 필은 오른쪽 끝
+		var push := Control.new()
+		push.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		push.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel_head.add_child(UIKit.hbox(chips + [push, special_chip], 4))
 	var discovered: int = entries.filter(func(e): return e["known"]).size()
 	panel_head.add_child(UIKit.label("발견 %d / %d종" % [discovered,entries.size()],11,UIKit.INK2,true))
 	if entries.is_empty() and filtered:
@@ -2556,6 +2575,16 @@ func _dex_view() -> void:
 	footer.append(UIKit.button("🧪 실험실", _open_lab, "pale", true))
 	panel_footer.add_child(UIKit.hbox(footer,8))
 	panel_footer.visible = true
+
+
+## 도감 등급 필: 고양이 정보의 등급 필(UIKit.cat_tags)과 같은 색. 고른 등급은 진하게 + 테두리
+func _grade_chip_colors(chip: Button, gi: int, on: bool) -> void:
+	var col := Color(Params.GRADE_COLORS[gi])
+	var st := UIKit.sb(col.lerp(Color("#fff8ea"), 0.35 if on else 0.7), 99, 2, col.darkened(0.15) if on else col.lerp(Color("#fff8ea"), 0.7), Vector4(10, 1, 10, 1))
+	for k in ["normal", "hover", "pressed", "focus"]:
+		chip.add_theme_stylebox_override(k, st)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		chip.add_theme_color_override(k, col.darkened(0.45 if on else 0.3))
 
 
 func _dex_catalogue_tile(entry: Dictionary) -> Control:

@@ -620,7 +620,7 @@ func test_costume_same_grade_rate() -> void:
 	for i in 4000:
 		if CatEngine.breed(f, m, "y%d" % i)["costume"] != null:
 			n += 1
-	check_near(n / 4000.0, 0.27, 0.025, "언커먼 일반맵: 20%+7%, 산타 3%는 없음")
+	check_near(n / 4000.0, 0.04 + 0.96 * 0.27, 0.025, "언커먼 일반맵: 외계냥 4%는 언제나 선글라스 + 나머지 20%+7%, 산타 3%는 없음")
 
 
 func test_founders_follow_genetics() -> void:
