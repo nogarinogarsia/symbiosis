@@ -130,7 +130,9 @@ func _scan_action() -> void:
 			var tea_distance := Vector2(front.x,front.z).distance_to(world.player_xz())
 			# 같은 버튼을 쓰던 때만: 일어난 뒤 멀어져야 다시 앉기. 컴퓨터는 앉기(F)·사랑방(E)이 따로라 바로 다시 앉을 수 있음
 			if tea_rest and (separate_keys or tea_distance > 4.5): tea_rest = false
-			if tea_distance<4.0 and not tea_rest:
+			# 컴퓨터: 할머니 의자(F)는 사랑방 열기(E)와 같은 범위에서만 → 두 버튼이 항상 같이 뜸
+			var tea_near: bool = world.can_open("breed") if separate_keys else tea_distance<4.0
+			if tea_near and not tea_rest:
 				next = {"action":"의자 앉기","kind":"bench","bench":tea_seat,"slot":0}
 	if next == interaction: return
 	interaction = next

@@ -828,6 +828,7 @@ func _on_resize() -> void:
 	narrow = vp.x < 600 or vp.y > vp.x * 1.05
 	Fonts.set_narrow(narrow)
 	GameState.batch_income = not narrow
+	if world: world.walk_auto_open = narrow
 	var m := 12.0
 	# HUD
 	var lh := 44.0 if narrow else 64.0
@@ -2005,7 +2006,7 @@ func _render_pop() -> void:
 	var x := UIKit.icon_button("×", func(): pop.visible = false, 22, Color(0, 0, 0, 0), UIKit.INK2, 12)
 	if pop_kind == "income":
 		# 건의 04: 지금 얼마를 버는지 — 고양이마다 얼굴·이름·등급·시간당 냥, 맨 아래 합계 (수입은 자동으로 모임)
-		var tl := UIKit.label("우리 고양이 수입",15,UIKit.INK,true,false)
+		var tl := UIKit.label("우리 고양이 수입" if narrow else "내 고양이가 벌어온 냥",15,UIKit.INK,true,false)
 		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_child(UIKit.hbox([UIKit.icon("coin",18), tl, x], 6))
 		var cats: Array = g.my_cats()
@@ -3636,6 +3637,7 @@ func _update_location_menus() -> void:
 	place_btn.disabled = false
 	# 컴퓨터: 의자 앉기·일어나기는 F 버튼으로 따로 (사랑방 열기 E와 겹치지 않게). 모바일은 예전처럼 한 버튼
 	if world.activities: world.activities.separate_keys = not narrow
+	world.walk_auto_open = narrow   # 컴퓨터: 걸어서 지나가도 창이 안 뜨고 E키(아래 버튼)로 열기
 	seat_btn.visible = false
 	if not narrow and world.activities:
 		var act: Dictionary = world.activities.interaction

@@ -2273,6 +2273,9 @@ func _update_cats(dt: float, t: float) -> void:
 		root.tick(t, o["activity"], o["moving"], dt, animate)
 
 
+## false면 걸어서 장소에 들어가도 창이 저절로 열리지 않음 (컴퓨터: E키로 열기). 지도에서 골라 도착하면 그대로 열림
+var walk_auto_open := true
+
 func check_zones() -> void:
 	var p := player_xz()
 	if p == _checked_position and zones.size() == _checked_zone_count and destination == _checked_destination and not (route_active and target == null and waypoints.is_empty()): return
@@ -2301,7 +2304,7 @@ func check_zones() -> void:
 		if click_travel and is_inside: route_suppressed_zones[z["id"]] = true
 		if is_inside and not inside.get(z["id"], false):
 			inside[z["id"]] = true
-			if enabled and not click_travel and z["id"] != "home":
+			if enabled and walk_auto_open and not click_travel and z["id"] != "home":
 				_hook("on_zone", [z["id"], false])
 		elif not is_inside and d > z["r"] + 0.8:
 			inside[z["id"]] = false
