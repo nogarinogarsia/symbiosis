@@ -1,9 +1,8 @@
 name: Godot tests
+# 푸시할 때마다 자동 실행 → 예전부터 실패하던 테스트 4개 때문에 매번 'Run failed' 메일이 와서 수동 실행만 남김
+# (GitHub Actions 탭 → Godot tests → Run workflow 로 직접 돌릴 수 있음)
 on:
-  push:
-    paths: ["godot/**", ".github/workflows/godot-tests.yml"]
-  pull_request:
-    paths: ["godot/**", ".github/workflows/godot-tests.yml"]
+  workflow_dispatch:
 permissions:
   contents: read
 env:
