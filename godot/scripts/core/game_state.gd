@@ -163,7 +163,7 @@ func new_game() -> void:
 	cancel_breed_challenge()
 	player_name = ""
 	offset = 0
-	coins = Params.START_COINS
+	coins = Params.start_coins()
 	income_remainder = 0
 	pen_level = 1
 	pen_bonus = 0
@@ -195,12 +195,10 @@ func new_game() -> void:
 	save()
 
 
-const SHOP_REROLL_COST := 5
-
 ## 사랑방 새로 불러오기: 냥을 내고, 지금 있는 사랑방 고양이(손님 제외)를 보내고 새 고양이로 채운다
 func reroll_shop() -> String:
-	if coins < SHOP_REROLL_COST: return "냥이 부족해요"
-	coins -= SHOP_REROLL_COST
+	if coins < Params.shop_reroll_cost(): return "냥이 부족해요"
+	coins -= Params.shop_reroll_cost()
 	var keep := shop.filter(func(id): return cats.has(id) and bool(cats[id].get("sarangbangGuest", false)))
 	for id in shop:
 		if keep.has(id) or mine.has(id): continue
@@ -453,8 +451,9 @@ func shop_cats() -> Array:
 
 
 func pen_status() -> Dictionary:
-	var cur: Dictionary = Params.PEN_LEVELS[pen_level - 1]
-	var nxt = Params.PEN_LEVELS[pen_level].duplicate() if pen_level < Params.PEN_LEVELS.size() else null
+	var levels := Params.pen_levels()
+	var cur: Dictionary = levels[mini(pen_level, levels.size()) - 1]
+	var nxt = levels[pen_level].duplicate() if pen_level < levels.size() else null
 	if nxt != null: nxt["capacity"] += pen_bonus
 	var capacity: int = cur["capacity"] + pen_bonus
 	return {"level": pen_level, "capacity": capacity, "count": mine.size(), "over": maxi(0, mine.size() - capacity), "next": nxt}
@@ -497,7 +496,7 @@ func register_dex(c: Dictionary, silent := false) -> int:
 		return 0
 	var before := dex.keys().filter(func(key): return not key.begins_with("costume:")).size()
 	dex[c["catalogId"]] = {"first": now(), "catId": c["id"]}
-	var reward: int = Params.DEX_REWARD_SPECIAL if CatEngine.is_special(c) else Params.DEX_REWARD_BY_GRADE[c["grade"]]
+	var reward: int = Params.dex_reward(c["grade"], CatEngine.is_special(c))
 	if c.get("fantasy") != null:
 		reward += 500
 	if (before + 1) % Params.DEX_MILESTONE_EVERY == 0:
@@ -508,6 +507,12 @@ func register_dex(c: Dictionary, silent := false) -> int:
 
 
 # ───── 수입 ─────
+## true면 수입을 단위시간마다 한꺼번에 받음 (데스크톱 화면에서 game_ui가 켬)
+static var batch_income := false
+
+static func income_unit_ms() -> float:
+	return 60e3 if Params.exhibition else 3600e3
+
 func _income_total(t: float) -> float:
 	var total := income_remainder
 	for c in my_cats():
@@ -547,7 +552,8 @@ func collect_income() -> int:
 
 # ───── 시간 / 성격 확정 ─────
 func tick() -> Array:
-	if pending_income()>0: collect_income()
+	# 데스크톱: 모든 고양이 수입을 합쳐 단위시간(전시 1분 / 게임 1시간)마다 한 번에. 모바일은 예전처럼 매 틱
+	if pending_income()>0 and (not batch_income or now() - last_collect >= income_unit_ms()): collect_income()
 	var t := now()
 	var done := []
 	refresh_shop(t)

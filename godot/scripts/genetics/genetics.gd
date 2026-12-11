@@ -109,5 +109,5 @@ static func _enumerate(f: Dictionary,m: Dictionary,index: int,g: Dictionary,p: f
 
 static func costume_chance(a: String,b: String) -> float:
 	if a != b: return 0.0
-	var row: Array = Params.BONUS[GRADE_ORDER.find(a)]
+	var row: Array = Params.bonus_row(GRADE_ORDER.find(a))
 	return row[1]+row[2]+row[3]

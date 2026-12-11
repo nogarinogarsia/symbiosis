@@ -94,7 +94,7 @@ func test_exhibition_timing_founders_and_storage_isolation() -> void:
 	var mem := GameState.MemoryStorage.new(); var normal := GameState.new(mem); normal.new_game()
 	var raw = mem.get_item(GameState.KEY)
 	Params.exhibition = true
-	check_eq(Params.growth_ms(),30000.0); check_eq(Params.cooldown_ms(),60000.0)
+	check_eq(Params.growth_ms(),40000.0); check_eq(Params.cooldown_ms(),45000.0)
 	var demo := GameState.new(mem); demo.new_game()
 	check_eq(demo.my_cats().map(func(c): return c["grade"]),[0,0,1,1])
 	check_eq(mem.get_item(GameState.KEY),raw)

@@ -31,8 +31,20 @@ func _ready() -> void:
 		dev = host in ["localhost", "127.0.0.1", "[::1]"] and q.contains("dev=1")
 		if host in ["localhost","127.0.0.1","[::1]"]:
 			web_review = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('ui_review') || ''",true))
-	Params.exhibition = "--exhibition" in OS.get_cmdline_user_args()
+	# 모드: 기본은 전시 모드. --game / 주소 ?mode=game 이면 게임 모드, --exhibition / ?exhibition=1 이면 전시 모드.
+	# 개발자 패널에서 고른 모드가 있으면 그것을 씀 (Params.load_mode_pref)
+	Params.exhibition = true
+	if "--game" in OS.get_cmdline_user_args(): Params.exhibition = false
+	if "--exhibition" in OS.get_cmdline_user_args(): Params.exhibition = true
 	if OS.has_feature("web"):
+		var search := str(JavaScriptBridge.eval("location.search",true))
+		if search.contains("mode=game"): Params.exhibition = false
+		if search.contains("exhibition=1"): Params.exhibition = true
+	var mode_pref := Params.load_mode_pref()
+	if mode_pref in ["game", "exhibition"]: Params.exhibition = mode_pref == "exhibition"
+	var mobile_page := OS.has_feature("web") and str(JavaScriptBridge.eval("(window.NYANG_MOBILE ? '1' : '') + (location.search.indexOf('mobile=1') >= 0 ? '1' : '')", true)) != ""
+	if mobile_page:
+		# 모바일 페이지는 예전 그대로: 주소에 exhibition=1 이 있을 때만 전시 모드
 		Params.exhibition = str(JavaScriptBridge.eval("location.search",true)).contains("exhibition=1")
 	# Exhibition timing and village theme are independent settings.
 	Params.MAP_THEME = "christmas" if "--christmas" in OS.get_cmdline_user_args() else "normal"
@@ -40,7 +52,11 @@ func _ready() -> void:
 	var capture := OS.get_environment("NYANG_CAPTURE") != "" or OS.get_environment("NYANG_BENCH") != "" or web_review != ""
 	g = GameState.new(GameState.MemoryStorage.new() if capture else null)   # 화면 캡처 실행은 실제 저장을 건드리지 않음
 	GameState.current = g
-	if g.load_game():
+	# 개발자 패널에서 모드를 막 바꿨으면 그 모드의 시작 냥으로 새로 시작
+	if not mobile_page and not capture and Params.take_mode_fresh():
+		g.new_game()
+		_start()
+	elif g.load_game():
 		_start()
 	elif g.load_issue != null:
 		_show_recovery()
@@ -51,8 +67,6 @@ func _ready() -> void:
 
 func _start() -> void:
 	g.tick()
-	if not OS.has_feature("web") or str(JavaScriptBridge.eval("location.hostname",true)) in ["localhost","127.0.0.1","[::1]"]:
-		g.coins = 9999
 	g.save()
 	world = WorldView.new()
 	audio.world = world

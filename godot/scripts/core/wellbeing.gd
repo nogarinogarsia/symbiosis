@@ -38,8 +38,8 @@ static func daily_care(cat, action_id: String, now_ms: float) -> Dictionary:
 	if cat == null or a.is_empty():
 		return {"ok": false, "msg": "돌봄 대상을 확인해 주세요"}
 	var last = _last(cat, a["key"])
-	if last != null and now_ms - last < 60e3:
-		return {"ok": false, "msg": "조금 쉬었다가 다시 돌봐 주세요 (1분)"}
+	if last != null and now_ms - last < Params.care_cooldown_ms():
+		return {"ok": false, "msg": "조금 쉬었다가 다시 돌봐 주세요 (%s)" % Params.care_cooldown_text()}
 	if not (cat.get("wellbeing") is Dictionary):
 		cat["wellbeing"] = {}
 	cat["wellbeing"][a["key"]] = now_ms

@@ -13,6 +13,7 @@ const SUITES := [
 
 
 func _init() -> void:
+	Params.exhibition = false   # 테스트는 게임 모드 숫자 기준 (전시 모드 테스트는 각자 켰다가 되돌림)
 	var total := 0
 	var failed := 0
 	for path in SUITES:

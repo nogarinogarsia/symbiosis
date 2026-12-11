@@ -146,7 +146,7 @@ static func can_breed(father, mother, now_ms: float) -> String:
 		return bad
 	for c in [father, mother]:
 		if c.get("personality") == null:
-			return "%s은(는) 아직 아기라서 성장이 끝나야 해요 (%s)" % [c["name"], "30초" if Params.exhibition else "1시간"]
+			return "%s은(는) 아직 아기라서 성장이 끝나야 해요 (%s)" % [c["name"], Params.growth_text()]
 		if breed_cooldown_remaining(c,now_ms) > 0:
 			return "%s은(는) 쿨다운 중이에요" % c["name"]
 	return ""
@@ -177,7 +177,7 @@ static func breed(father: Dictionary, mother: Dictionary, seed_value: String, no
 
 
 static func sell_price(cat: Dictionary) -> int:
-	var base: float = Params.SELL_SPECIAL if is_special(cat) else Params.SELL_PRICE_BY_GRADE[cat["grade"]]
+	var base: float = Params.sell_base(cat["grade"], is_special(cat))
 	if cat.get("costume") != null:
 		base *= 1.3
 	base *= 1.0 + Params.CARRIER_BONUS_RATE * cat["carriers"]
@@ -185,12 +185,12 @@ static func sell_price(cat: Dictionary) -> int:
 
 
 static func shop_breed_price(cat: Dictionary) -> int:
-	return int(round(sell_price(cat) * Params.SHOP_BREED_MULT))
+	return int(round(sell_price(cat) * Params.shop_breed_mult()))
 
 
 static func income_per_hour(cat: Dictionary) -> float:
-	var base: float = Params.INCOME_PER_HOUR_BY_GRADE[cat["grade"]]
-	if is_special(cat): base = maxf(base,Params.INCOME_SPECIAL_PER_HOUR)
+	var base: float = Params.income_per_hour_base(cat["grade"])
+	if is_special(cat): base = maxf(base,Params.income_special_per_hour())
 	if cat.get("special") != null or cat.get("costume") != null: base *= 2
 	if cat.get("fantasy") != null: base *= 2
 	return base
@@ -200,7 +200,7 @@ static func income_per_hour(cat: Dictionary) -> float:
 static func roll_bonus(a: int,b: int,seed_value: String,theme := "",mode := "") -> Dictionary:
 	var out := {"special":null,"costume":null}
 	if a != b: return out
-	var row: Array = Params.BONUS[a]
+	var row: Array = Params.bonus_row(a)
 	var fur := Rng.new(seed_value+":fur")
 	if fur.chance(row[0]): out["special"] = fur.pick(SPECIAL_KEYS)
 	var skin := Rng.new(seed_value+":skin")

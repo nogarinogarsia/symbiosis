@@ -558,11 +558,23 @@ func _load_props(props: Array) -> void:
 			var clear_point = Navigation.free_point(point,colliders,BOUNDS)
 			if clear_point != null: point = clear_point
 			zones.append({"id":"board","x":point.x,"z":point.y,"r":1.8})
+			_near(_ring(point.x, point.y, 1.1, 1.45, 28, 0xffe27a, 0.85), "board", NEAR_RING)   # 다른 장소처럼 다가가면 바닥 링
 			object.set_meta("zoneId","board")
 			clickables.append(object)
 	ambient.set_props(prop_objects)
 	_bake_pen_tops()
 	_bake_stairs()
+	for pen in pens.values():
+		if pen.get("garden", false): _add_pen_props(pen)
+
+
+## 마당 안에 놓인 소품(나무통·사과 상자·우체통 등 막히는 것)도 마당 고양이가 피하게 (예전엔 집 벽만 피해서 나무통에 겹침)
+func _add_pen_props(pen: Dictionary) -> void:
+	var obs: Array = pen["catObstacles"]
+	for b in prop_colliders:
+		var c := Vector2((b[0] + b[1]) / 2.0, (b[2] + b[3]) / 2.0)
+		if absf(c.x - pen["cx"]) < pen["w"] / 2 and absf(c.y - pen["cz"]) < pen["d"] / 2 and not obs.has(b):
+			obs.append(b)
 
 
 ## 에셋 높이: 지형 높이 + 마당 잔디 두께. 축대·계단은 경계에 걸치므로 아래층 높이에 세움
@@ -888,6 +900,7 @@ func _build_garden_pen(id: String, cx: float, cz: float, title: String, key: Str
 		"catObstacles": cat_obstacles, "baseY": by, "minX": x0 + 1.4, "maxX": x1 - 1.4, "minZ": house_back + 0.9, "maxZ": z1 - 1.4,
 		"gate": Vector2(cx, z1), "litterPos": Vector2(x1 - 2.6, z1 - 1.9)}
 	pens[id] = pen
+	_add_pen_props(pen)
 	# 쉼터 두 자리는 집 안
 	var list := []
 	for index in 2:

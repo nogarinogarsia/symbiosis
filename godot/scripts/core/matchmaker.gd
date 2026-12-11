@@ -15,7 +15,7 @@ static func options(game: GameState,owned_id: String) -> Dictionary:
 		var mother: Dictionary = own if own["sex"] == "F" else partner
 		var distribution := Genetics.offspring_distribution(father["genome"],mother["genome"])
 		var same: bool = own["grade"] == partner["grade"]
-		var fur_chance: float = Params.BONUS[own["grade"]][0] if same else 0.0
+		var fur_chance: float = Params.bonus_row(own["grade"])[0] if same else 0.0
 		for phenotype in distribution:
 			var chance: float = distribution[phenotype]*(1-fur_chance)
 			if chance<=0: continue
@@ -28,7 +28,7 @@ static func options(game: GameState,owned_id: String) -> Dictionary:
 			_add(choices,"costume:alienglasses",partner["id"],alien_share)
 			for tier in 3:
 				var pool := Params.skin_pool(tier)
-				for costume in pool: _add(choices,"costume:"+costume,partner["id"],(1-alien_share)*float(Params.BONUS[own["grade"]][tier+1])/pool.size())
+				for costume in pool: _add(choices,"costume:"+costume,partner["id"],(1-alien_share)*float(Params.bonus_row(own["grade"])[tier+1])/pool.size())
 	return choices
 
 static func _add(choices: Dictionary,key: String,partner: String,chance: float) -> void:

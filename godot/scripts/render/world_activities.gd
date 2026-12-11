@@ -3,6 +3,7 @@ extends Node3D
 ## Walking companions and bench seating. Resource props remain decorative.
 var world: WorldView
 var game: GameState
+var separate_keys := false   # 컴퓨터 화면: 의자(F)와 장소(E) 버튼이 따로
 var followers: Array[String] = []
 var returning := {}
 var benches: Array[Node3D] = []
@@ -127,7 +128,8 @@ func _scan_action() -> void:
 		if tea_seat != null and not tea_approaching:
 			var front := tea_seat.to_global(Vector3(0,0,-.2))
 			var tea_distance := Vector2(front.x,front.z).distance_to(world.player_xz())
-			if tea_rest and tea_distance > 4.5: tea_rest = false
+			# 같은 버튼을 쓰던 때만: 일어난 뒤 멀어져야 다시 앉기. 컴퓨터는 앉기(F)·사랑방(E)이 따로라 바로 다시 앉을 수 있음
+			if tea_rest and (separate_keys or tea_distance > 4.5): tea_rest = false
 			if tea_distance<4.0 and not tea_rest:
 				next = {"action":"의자 앉기","kind":"bench","bench":tea_seat,"slot":0}
 	if next == interaction: return
@@ -212,7 +214,8 @@ func update(dt: float,time: float) -> void:
 		var before: Vector3 = object["holder"].position
 		_move_cat(id,goal,dt,time)
 		# 나무·풀에 걸려 낙오하거나 너무 멀어지면 집사 뒤로 순간 이동
-		var far: bool = before.distance_to(world.player.position) > CATCH_UP_DISTANCE
+		# 줄 뒤쪽 고양이는 원래 자리가 멀다 (1.4m 간격, 6번째 8.4m) → 자기 자리보다 더 떨어졌을 때만 순간 이동
+		var far: bool = before.distance_to(world.player.position) > maxf(CATCH_UP_DISTANCE, (i+1)*1.4 + 5.0)
 		var blocked: bool = before.distance_to(goal) > 2.0 and object["holder"].position.distance_to(before) < dt*.2
 		stuck[id] = float(stuck.get(id,0.0))+dt if blocked else 0.0
 		if not seated and (far or float(stuck[id]) > STUCK_SECONDS): _place_behind_player(id,i)

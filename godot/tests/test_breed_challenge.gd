@@ -125,7 +125,7 @@ func test_every_external_parent_keeps_full_cooldown_and_shop_presence() -> void:
 	Params.exhibition = previous
 
 
-func test_exhibition_both_parents_one_minute_and_kitten_thirty_seconds() -> void:
+func test_exhibition_both_parents_45s_and_kitten_40s() -> void:
 	var previous := Params.exhibition
 	Params.exhibition = true
 	var time := 2000000000000.0
@@ -133,8 +133,8 @@ func test_exhibition_both_parents_one_minute_and_kitten_thirty_seconds() -> void
 	var g := GameState.new(mem)
 	g.clock = func(): return time
 	g.new_game()
-	check_eq(Params.cooldown_ms(),60000.0)
-	check_eq(Params.growth_ms(),30000.0)
+	check_eq(Params.cooldown_ms(),45000.0)
+	check_eq(Params.growth_ms(),40000.0)
 	var grades := []
 	for cat in g.my_cats(): grades.append(cat["grade"])
 	check_eq(grades,[0,0,1,1])
@@ -144,13 +144,13 @@ func test_exhibition_both_parents_one_minute_and_kitten_thirty_seconds() -> void
 	var result := g.do_breed(a["id"],b["id"])
 	check(result.has("kitten"),"exhibition founders breed")
 	for cat in [a,b]:
-		check_eq(CatEngine.breed_cooldown_remaining(cat,time),60000.0)
-		check_eq(CatEngine.breed_cooldown_remaining(cat,time+59999),1.0)
-		check_eq(CatEngine.breed_cooldown_remaining(cat,time+60000),0.0)
-	check(Personality.growth_remaining(result["kitten"],time+29999)>0,"baby stays immature until thirty seconds")
-	check_eq(Personality.growth_remaining(result["kitten"],time+30000),0.0)
+		check_eq(CatEngine.breed_cooldown_remaining(cat,time),45000.0)
+		check_eq(CatEngine.breed_cooldown_remaining(cat,time+44999),1.0)
+		check_eq(CatEngine.breed_cooldown_remaining(cat,time+45000),0.0)
+	check(Personality.growth_remaining(result["kitten"],time+39999)>0,"baby stays immature until forty seconds")
+	check_eq(Personality.growth_remaining(result["kitten"],time+40000),0.0)
 	check(g.load_game(),"exhibition rest is saved")
-	check_eq(CatEngine.breed_cooldown_remaining(g.cat(a["id"]),time),60000.0)
+	check_eq(CatEngine.breed_cooldown_remaining(g.cat(a["id"]),time),45000.0)
 	Params.exhibition = previous
 
 func test_shop_attempt_fee_failure_half_retry_and_no_double_charge() -> void:
@@ -235,3 +235,30 @@ func test_every_neighbor_has_every_grade() -> void:
 		old.erase("npcAllGrades")
 		for n in old["npcs"]: n["cats"] = n["cats"].slice(0, 2)
 		check_eq(g.import_save(JSON.stringify(old)), "", "old save loads")
+
+
+func test_exhibition_economy_numbers() -> void:
+	var previous := Params.exhibition
+	Params.exhibition = true
+	var mem := GameState.MemoryStorage.new()
+	var g := GameState.new(mem)
+	g.new_game()
+	check_eq(g.coins, 500.0)
+	check_eq(g.pen_status()["capacity"], 10)
+	check_eq(Params.pen_levels().size(), 8)
+	check_eq(Params.pen_levels()[7]["capacity"], 32)
+	check_eq(Params.income_per_hour_base(0), 600.0)
+	check_eq(Params.sell_base(2, false), 240.0)
+	check_eq(Params.sell_base(0, true), 960.0)
+	check_eq(Params.shop_breed_mult(), 0.4)
+	check_eq(Params.dex_reward(3, false), 80)
+	check_eq(Params.care_cooldown_ms(), 20000.0)
+	check_eq(Params.shop_reroll_cost(), 100)
+	check_eq(Params.bonus_row(4)[0], 0.269)
+	check_eq(Params.income_text(360.0), "6냥 / 분")
+	Params.exhibition = false
+	check_eq(Params.start_coins(), Params.START_COINS)
+	check_eq(Params.pen_levels()[0]["capacity"], 6)
+	check_eq(Params.shop_reroll_cost(), 5)
+	check_eq(Params.income_text(4.0), "4냥 / 시간")
+	Params.exhibition = previous

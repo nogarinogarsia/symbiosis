@@ -35,7 +35,7 @@ static func validate(data) -> String:
 	if rem != null and (not _num(rem) or float(rem) < 0 or float(rem) >= 1):
 		return ERR
 	var pl = data.get("penLevel")
-	if pl != null and (not _int(pl) or float(pl) < 1 or float(pl) > Params.PEN_LEVELS.size()):
+	if pl != null and (not _int(pl) or float(pl) < 1 or float(pl) > Params.pen_levels().size()):
 		return ERR
 	if not (data.get("cats") is Dictionary) or not (data.get("mine") is Array) or not (data.get("shop") is Array) or not (data.get("npcs") is Array) or not (data.get("dex") is Dictionary):
 		return ERR

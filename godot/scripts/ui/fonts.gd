@@ -1,15 +1,19 @@
 class_name Fonts
 extends RefCounted
-## UI 글꼴: 제목·버튼은 온글잎 박다현체(온글잎·보이저엑스 무료 배포, 12/8 배민 주아에서 교체), 본문은 고운돋움(SIL OFL 1.1).
+## UI 글꼴: 제목·버튼은 온글잎 박다현체(온글잎·보이저엑스 무료 배포, 12/8 배민 주아에서 교체).
+## 본문은 컴퓨터 화면 나눔스퀘어라운드(네이버 무료 배포, 12/11 고운돋움에서 교체), 모바일(세로) 화면은 고운돋움(SIL OFL 1.1) 그대로.
 ## 이모지는 Noto Color Emoji(웹) / 시스템 이모지 글꼴로 대체.
 const TITLE_PATH := "res://assets/fonts/OwnglyphParkDaHyun.ttf"
-const BODY_PATH := "res://assets/fonts/GowunDodum-Regular.ttf"
+const BODY_PATH := "res://assets/fonts/NanumSquareRoundR.ttf"
+const MOBILE_BODY_PATH := "res://assets/fonts/GowunDodum-Regular.ttf"
 const EMOJI_PATH := "res://assets/fonts/NotoColorEmoji.ttf"
 
 const DISPLAY_PATH := TITLE_PATH
 
 static var _title: Font
-static var _body: Font
+static var _body: FontVariation
+static var _body_desktop: Font
+static var _body_mobile: Font
 static var _display: Font
 
 
@@ -77,5 +81,17 @@ static func _scaled(src: FontFile, k: float) -> FontFile:
 
 static func body() -> Font:
 	if _body == null:
-		_body = _make(BODY_PATH)
+		_body_desktop = _make(BODY_PATH)
+		_body = FontVariation.new()
+		_body.base_font = _body_desktop
 	return _body
+
+
+## 세로(모바일) 배치면 본문 글꼴을 예전 고운돋움으로 (모바일 화면은 바꾸지 않음)
+static func set_narrow(narrow: bool) -> void:
+	var f := body() as FontVariation
+	if narrow and _body_mobile == null:
+		_body_mobile = _make(MOBILE_BODY_PATH)
+	var want: Font = _body_mobile if narrow else _body_desktop
+	if f.base_font != want:
+		f.base_font = want
