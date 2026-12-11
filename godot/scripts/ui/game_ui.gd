@@ -522,7 +522,7 @@ func _build_layout() -> void:
 	coins_btn = _hud_pill_button("🪙 0냥", func(): _toggle_pop("income"))
 	coins_btn.focus_mode = Control.FOCUS_NONE
 	coins_btn.add_theme_font_size_override("font_size", 13)
-	coins_btn.tooltip_text = Params.income_label()
+	coins_btn.tooltip_text = "내 고양이가 벌어온 냥"   # 마우스를 올렸을 때만 보임 (모바일은 툴팁 없음)
 	coins_btn.icon = UIKit.icon_tex("coin")
 	coins_btn.add_theme_constant_override("icon_max_width", 18)
 	coins_btn.add_theme_constant_override("h_separation", 6)
@@ -1375,12 +1375,19 @@ func _fit_compact_grid() -> void:
 		var surrounding := 0.0
 		if compact_npc: surrounding = maxf(0,panel_body.get_combined_minimum_size().y-grid.get_combined_minimum_size().y)
 		var cell: float = (panel_scroll.size.y-surrounding-2-(rows-1)*gap)/rows
+		# 칸 폭도 넘지 않게: 높이만 보고 키우면 창이 세로로 길 때 그림이 칸보다 넓어져
+		# 세 번째 칸·아래 버튼이 창 밖으로 밀려남 (공개 링크 오류 제보)
+		var col_gap: int = grid.get_theme_constant("h_separation")
+		var column: float = (panel_scroll.size.x-(grid.columns-1)*col_gap)/grid.columns
 		for card in grid.get_children():
 			var images: Array = card.find_children("*","TextureRect",true,false)
 			if images.is_empty(): continue
 			var image: TextureRect = images[0]
 			var other: float = image.get_parent().get_combined_minimum_size().y-image.get_combined_minimum_size().y+12 if compact_home else card.get_combined_minimum_size().y-image.get_combined_minimum_size().y
 			var target := clampf(cell-other,28,72 if compact_dex else 62 if compact_npc else 128)
+			if column > 0:
+				var side_pad: float = card.get_combined_minimum_size().x-image.get_combined_minimum_size().x
+				target = maxf(28,minf(target,floorf(column-side_pad)-2))
 			image.custom_minimum_size = Vector2(target,target)
 
 
@@ -1438,6 +1445,7 @@ func render() -> void:
 		for ch in panel_body.get_children():
 			panel_body.remove_child(ch)
 			ch.queue_free()
+		panel_body.size_flags_vertical = Control.SIZE_FILL   # 가계도(컴퓨터)만 남는 높이를 채움
 		panel.visible = true
 		match U["tab"]:
 			"home":
@@ -1544,7 +1552,26 @@ func _collection_tile(c: Dictionary, face := false, small := false) -> Control:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 0)
 	v.add_child(_portrait(c, 58 if small else (76 if narrow else (72 if g.mine.size()<=4 else (80 if face else 100))), face))
-	v.add_child(UIKit.cat_tags(c, 9 if small else 10, 4 if small else 5))
+	var tile_tags := UIKit.cat_tags(c, 9 if small else 10, 4 if small else 5)
+	if narrow:
+		v.add_child(tile_tags)
+	else:
+		# 컴퓨터: 이름표 폭이 칸의 최소 폭을 정하지 않게 — 글자가 조금만 넓게 그려져도(웹·긴 이름)
+		# 3칸이 창보다 넓어져 오른쪽 칸·보내기 버튼이 창 밖으로 밀려나던 문제. 넘치면 이름표만 양옆이 잘림
+		var holder := Control.new()
+		holder.clip_contents = true
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		holder.add_child(tile_tags)
+		var place := func():
+			var need := tile_tags.get_combined_minimum_size()
+			holder.custom_minimum_size.y = need.y
+			tile_tags.size = need
+			tile_tags.position = Vector2(roundf((holder.size.x - need.x) / 2), 0)
+		holder.resized.connect(place)
+		tile_tags.minimum_size_changed.connect(place)
+		place.call_deferred()
+		v.add_child(holder)
 	if not face and not small: tile.custom_minimum_size.y = 0 if not narrow and g.mine.size()<=4 else 138
 	_add_breed_timer(v,c)
 	tile.add_child(v)
@@ -1677,7 +1704,7 @@ func _home_detail(c: Dictionary) -> void:
 		panel_body.add_child(top_gap)
 	match U["detailTab"]:
 		"gene": panel_body.add_child(_gene_table(c,true))
-		"family": panel_body.add_child(_family_tree(c))
+		"family": panel_body.add_child(_family_tree(c, not narrow))
 		"look":
 			panel_body.add_child(UIKit.row([_personality_chip(c)]+_tags(c),4))
 			for entry in [["성장","아기" if Personality.growth_remaining(c,g.now())>0 else "성묘"],["세대","%d세대" % int(c.get("generation",1))]] + _coat_rows(c).map(func(r): return [r[1], r[2]]) + [[Params.income_label(),Params.income_text(CatEngine.income_per_hour(c))]]:
@@ -1740,7 +1767,45 @@ func _gene_table(c: Dictionary, owned: bool) -> Control:
 	return UIKit.vbox([b, UIKit.hint(hint)], 6)
 
 
+## 컴퓨터 가계도 칸: 모두 같은 정사각형, 성별은 테두리 색, 안에는 얼굴·이름·등급만
+const PED_SIDE := 88.0
+
+func _ped_square(id, label_text := "", is_self := false) -> Control:
+	var c = g.cat(id) if id != null else null
+	var border: String = UIKit.LINE if c == null else UIKit.SEX_COLORS.get(c["sex"], UIKit.LINE)
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", UIKit.sb("#f3f4e7" if is_self else "#fffdf7", 10, 3 if is_self else (1 if c == null else 2), border, Vector4(3, 3, 3, 7)))
+	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.custom_minimum_size = Vector2(PED_SIDE, PED_SIDE)
+	box.clip_contents = true
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 2)
+	box.add_child(v)
+	if c == null:
+		v.add_child(UIKit.center_label("?", 20, "#cdbb9d", true))
+		v.add_child(UIKit.center_label(label_text if label_text != "" else "알 수 없음", 9, UIKit.INK2))
+		return box
+	# 고양이는 칸 가운데(54), 이름·등급은 칸 아래쪽 — 겹치면 이름표가 위(그림은 뒤)
+	v.queue_free()
+	box.remove_child(v)
+	var cc := CenterContainer.new()
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cc.add_child(UIKit.thumb(c, 128, 54))
+	box.add_child(cc)
+	var bottom := VBoxContainer.new()
+	bottom.alignment = BoxContainer.ALIGNMENT_END
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tags := UIKit.cat_tags(c, 8, 5, true, false)
+	tags.add_theme_constant_override("separation", 2)
+	bottom.add_child(tags)
+	box.add_child(bottom)
+	box.tooltip_text = str(c["name"])
+	return box
+
+
 func _ped_cell(id, label_text := "") -> Control:
+	if not narrow: return _ped_square(id, label_text)
 	var c = g.cat(id) if id != null else null
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", UIKit.sb("#fffdf7", 10, 1, UIKit.LINE, Vector4(3, 3, 3, 3)))
@@ -1761,18 +1826,20 @@ func _ped_cell(id, label_text := "") -> Control:
 	return box
 
 
-func _family_tree(c: Dictionary) -> Control:
+func _family_tree(c: Dictionary, fill := false) -> Control:
 	var f = g.cat(c.get("fatherId")) if c.get("fatherId") != null else null
 	var m = g.cat(c.get("motherId")) if c.get("motherId") != null else null
 	var gp := UIKit.hbox([_ped_cell(f.get("fatherId") if f != null else null), _ped_cell(f.get("motherId") if f != null else null),
 		_ped_cell(m.get("fatherId") if m != null else null), _ped_cell(m.get("motherId") if m != null else null)], 4)
-	var pr := UIKit.hbox([_ped_cell(c.get("fatherId"), "아빠"), _ped_cell(c.get("motherId"), "엄마")], 8)
+	# 컴퓨터: 아빠·엄마를 위쪽 조부모 두 쌍의 가운데에 오도록 간격 = 칸 + 8 (조부모 간격 4 기준)
+	var pr := UIKit.hbox([_ped_cell(c.get("fatherId"), "아빠"), _ped_cell(c.get("motherId"), "엄마")], 8 if narrow else int(PED_SIDE) + 8)
 	var me := HBoxContainer.new()
 	me.add_child(UIKit.expand())
-	var self_cell := _ped_cell(c["id"])
-	self_cell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	self_cell.custom_minimum_size = Vector2(72, 72)
-	self_cell.add_theme_stylebox_override("panel", UIKit.sb("#f3f4e7", 10, 2, UIKit.GREEN, Vector4(3, 3, 3, 3)))
+	var self_cell := _ped_cell(c["id"]) if narrow else _ped_square(c["id"], "", true)
+	if narrow:
+		self_cell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		self_cell.custom_minimum_size = Vector2(72, 72)
+		self_cell.add_theme_stylebox_override("panel", UIKit.sb("#f3f4e7", 10, 2, UIKit.GREEN, Vector4(3, 3, 3, 3)))
 	me.add_child(self_cell)
 	me.add_child(UIKit.expand())
 	gp.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1781,7 +1848,22 @@ func _family_tree(c: Dictionary) -> Control:
 	var ancestors := FamilyLinks.new()
 	ancestors.pairs = 2
 	var parents := FamilyLinks.new()
-	return UIKit.vbox([tag.call("조부모"),gp,ancestors,tag.call("부모"),pr,parents,tag.call("본인"),me],6)
+	if narrow:
+		return UIKit.vbox([tag.call("조부모"),gp,ancestors,tag.call("부모"),pr,parents,tag.call("본인"),me],6)
+	# 컴퓨터: 1세대는 조부모 줄 없이 부모·본인만
+	var first_gen := int(c.get("generation", 1)) <= 1
+	parents.link(pr.get_children(), [self_cell])
+	var rows: Array = [tag.call("부모"),pr,parents,tag.call("본인"),me]
+	if not first_gen:
+		ancestors.link(gp.get_children(), pr.get_children())
+		rows = [tag.call("조부모"),gp,ancestors] + rows
+	var tree := UIKit.vbox(rows,6)
+	if not fill: return tree
+	# 내 고양이 창: 남는 높이 안에서 위아래 가운데
+	tree.alignment = BoxContainer.ALIGNMENT_CENTER
+	panel_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return tree
 
 
 # ───── 돌봄 카드 (월드에서 고양이를 누르면) ─────
@@ -3169,7 +3251,10 @@ func _show_detail(id: String, _view_only: bool) -> void:
 	var top: BoxContainer = VBoxContainer.new() if narrow else HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	top.add_child(UIKit.thumb_bg(c,256,132 if narrow else 120,16))
-	var right := UIKit.vbox([UIKit.cat_tags(c, 12, 9, false), UIKit.row([_personality_chip(c)] + _tags(c), 4)] + _coat_info_rows(c) + [UIKit.info_row("🏠", "소속", _src_label(c), 11), UIKit.info_row("", "성장", "아기" if Personality.growth_remaining(c,g.now())>0 else "성묘",11), UIKit.info_row("🌱", "세대", "%d세대" % int(c.get("generation",1)), 11), UIKit.info_row("coin", Params.income_label(), Params.income_text(CatEngine.income_per_hour(c)), 11)], 4)
+	# 컴퓨터: 정보 줄 앞 그림(털색·무늬·소속 등)은 빼고 글자만 — 줄 맞춤이 들쭉날쭉하던 것
+	var ico := func(name: String) -> String: return name if narrow else ""
+	var info_rows: Array = _coat_info_rows(c) if narrow else _coat_rows(c).map(func(r): return UIKit.info_row("", r[1], r[2], 11))
+	var right := UIKit.vbox([UIKit.cat_tags(c, 12, 9, false), UIKit.row([_personality_chip(c)] + _tags(c), 4)] + info_rows + [UIKit.info_row(ico.call("🏠"), "소속", _src_label(c), 11), UIKit.info_row("", "성장", "아기" if Personality.growth_remaining(c,g.now())>0 else "성묘",11), UIKit.info_row(ico.call("🌱"), "세대", "%d세대" % int(c.get("generation",1)), 11), UIKit.info_row(ico.call("coin"), Params.income_label(), Params.income_text(CatEngine.income_per_hour(c)), 11)], 4)
 	_add_breed_timer(right,c)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(right)
@@ -3545,11 +3630,13 @@ func _handle_zone(id: String) -> void:
 
 
 func _seat_action() -> void:
+	if U["care"] != null: _close_care()
 	if world.activities and not world.activities.interaction.is_empty():
 		world.activities.interact()
 
 
 func _open_place() -> void:
+	if not narrow and U["care"] != null: _close_care()   # 컴퓨터: 고양이 돌봄 창을 닫고 장소 창을 보여 줌
 	# 버튼에 보이던 행동만 실행: '사랑방 열기'를 눌렀는데 그 사이 바뀐 '의자 앉기'로 앉혀지던 문제
 	var shown: String = str(place_btn.get_meta("act", ""))
 	if shown == "interaction" and world.activities and not world.activities.interaction.is_empty():
@@ -3641,7 +3728,7 @@ func _update_location_menus() -> void:
 	seat_btn.visible = false
 	if not narrow and world.activities:
 		var act: Dictionary = world.activities.interaction
-		seat_btn.visible = not act.is_empty() and not U["open"] and U["care"] == null and not modal.visible and watching_id == null
+		seat_btn.visible = not act.is_empty() and not U["open"] and not modal.visible and watching_id == null   # 컴퓨터: 돌봄 창이 떠 있어도 보임 (누르면 돌봄 창 닫힘)
 		if seat_btn.visible: seat_btn.text = act["action"]
 	if narrow and world.activities and not world.activities.interaction.is_empty() and not U["open"] and U["care"] == null and not modal.visible:
 		place_btn.text = world.activities.interaction["action"]
@@ -3656,7 +3743,7 @@ func _update_location_menus() -> void:
 			here = t
 			break
 	# 창(내 고양이 등)·확인창·돌봄 카드가 열려 있으면 장소 안내(E)를 숨김: 창 뒤에서 사랑방·의자가 눌리지 않게
-	place_btn.visible = here != "" and not U["open"] and U["care"] == null and not modal.visible and watching_id == null
+	place_btn.visible = here != "" and not U["open"] and (U["care"] == null or not narrow) and not modal.visible and watching_id == null   # 컴퓨터: 돌봄 창이 떠 있어도 E 안내는 보임
 	if world.activities and world.activities.seated != null: place_btn.visible = false   # 앉아 있는 동안은 일어나기(F)만
 	place_btn.set_meta("act", here)
 	if here != "":

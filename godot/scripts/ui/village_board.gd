@@ -124,10 +124,14 @@ func _render() -> void:
 		_render_cat_detail(mobile)
 	elif ballot_open:
 		var scroll := ScrollContainer.new()
-		var sheet_width := minf(760,space.x-24)*.85
-		scroll.position = Vector2((vp.x-sheet_width)/2,60)
-		scroll.size = Vector2(sheet_width,vp.y-72)
-		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if picking or VillageBallot.ranked(game.village_ballot).size()>5 else ScrollContainer.SCROLL_MODE_DISABLED
+		# 컴퓨터·4등 이상: 2단 (왼쪽 상위 3 + 올리기 버튼 고정, 오른쪽 4등부터 따로 스크롤)
+		var wide := _two_columns(mobile)
+		var sheet_width := minf(1180,space.x-24)*.9 if wide else minf(760,space.x-24)*.85
+		# 컴퓨터: 종이 테두리·옆 탭·그림자가 스크롤 영역에 잘려 오른쪽 모서리가 각지던 것 → 좌우 여유 24
+		var slack := 0.0 if mobile else 24.0
+		scroll.position = Vector2((vp.x-sheet_width)/2-slack,60)
+		scroll.size = Vector2(sheet_width+slack*2,vp.y-72)
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if not wide and (picking or VillageBallot.ranked(game.village_ballot).size()>5) else ScrollContainer.SCROLL_MODE_DISABLED
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		add_child(scroll)
 		var paper := _voting_poster(mobile)
@@ -349,15 +353,62 @@ func _voting_poster(mobile: bool) -> PanelContainer:
 			inset.add_theme_constant_override("margin_top",28)
 			inset.add_child(podium)
 			children.append(inset)
-		if entries.size()>3:
+		if entries.size()>3 and not _two_columns(mobile):
 			children.append(UIKit.divider())
 			for i in range(3,entries.size()): children.append(_leader_row(entries[i],i+1))
 	var action := UIKit.button("후보 목록으로" if picking else "내 고양이 올리기",func(): picking = not picking; message = ""; _render(),"pale" if picking else "leaf")
 	action.custom_minimum_size.y = 44
 	children.append(action)
+	if _two_columns(mobile):
+		children = _split_columns(children, action)
 	var sheet := _paper(children,"#d18068")
 	sheet.add_theme_stylebox_override("panel",UIKit.sb(Color.TRANSPARENT,0,0,Color.TRANSPARENT,Vector4(24,30,24,24)))
 	return sheet
+
+func _two_columns(mobile: bool) -> bool:
+	return not mobile and not picking and VillageBallot.ranked(game.village_ballot).size()>3
+
+## 2단: 메시지는 위, 왼쪽 = 시상대 + 올리기 버튼, 오른쪽 = 4등부터 목록 (오른쪽만 스크롤)
+func _split_columns(children: Array, action: Control) -> Array:
+	var entries: Array = VillageBallot.ranked(game.village_ballot)
+	var head: Array = []
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation",10)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for child in children:
+		if child == action:
+			# 버튼 폭을 시상대(좌우 8 안쪽)와 맞춤
+			var pad := MarginContainer.new()
+			pad.add_theme_constant_override("margin_left",8)
+			pad.add_theme_constant_override("margin_right",8)
+			pad.add_child(child)
+			left.add_child(pad)
+		elif child.name == "PodiumStitchInset": left.add_child(child)
+		else: head.append(child)
+	var podium_height := clampf(get_viewport_rect().size.y-72-150,160,370)
+	for podium in left.find_children("*","SubViewportContainer",true,false):
+		podium.set_meta("ranking_height",podium_height)
+		podium.custom_minimum_size.y = podium_height
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation",10)
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for i in range(3,entries.size()): rows.add_child(_leader_row(entries[i],i+1))
+	var list := ScrollContainer.new()
+	list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.custom_minimum_size.y = podium_height + 10 + 44
+	list.add_child(rows)
+	# 오른쪽 목록이 종이 모서리·점선에 닿지 않게: 위는 시상대와 같은 높이에서 시작, 오른쪽·아래 여백
+	var list_pad := MarginContainer.new()
+	list_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_pad.add_theme_constant_override("margin_top",28)
+	list_pad.add_theme_constant_override("margin_right",14)
+	list_pad.add_child(list)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation",20)
+	columns.add_child(left)
+	columns.add_child(list_pad)
+	return head + [columns]
 
 func _portrait(id: String,height: float) -> TextureRect:
 	var picture := TextureRect.new()

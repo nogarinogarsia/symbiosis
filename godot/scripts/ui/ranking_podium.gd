@@ -16,6 +16,9 @@ var crowns: Array[Node3D] = []
 var elapsed := 0.0
 var camera: Camera3D
 var viewport: SubViewport
+## 컴퓨터: 3D를 화면 실제 픽셀 크기로 그려서 정수 픽셀에 맞춰 붙임 (늘려 그리면 기둥 가장자리가 배경과 어긋남)
+var crisp := false
+var _picture: TextureRect
 var sparks: Array[MeshInstance3D] = []
 var royal_lights: Array[MeshInstance3D] = []
 const HEIGHTS := [1.8,.78,.58]
@@ -73,7 +76,36 @@ func _ready() -> void:
 	viewport.transparent_bg = true
 	viewport.size = Vector2i(720,380)
 	viewport.msaa_3d = Viewport.MSAA_2X
-	add_child(viewport)
+	var screen := get_viewport_rect().size
+	crisp = not (screen.x < 600 or screen.y > screen.x*1.05)
+	if crisp:
+		stretch = false
+		var holder := Node.new()
+		add_child(holder)
+		holder.add_child(viewport)
+		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		_picture = TextureRect.new()
+		_picture.texture = viewport.get_texture()
+		_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_picture.stretch_mode = TextureRect.STRETCH_SCALE
+		_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if detail_mode:
+			add_child(_picture)
+		else:
+			# 하늘 배경(둥근 모서리 24)과 같은 모양으로 잘라 냄: 기둥·잔디가 모서리 밖으로 삐져나오지 않게
+			var mask := Panel.new()
+			mask.add_theme_stylebox_override("panel", UIKit.sb("#ffffff", 24))
+			mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+			mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(mask)
+			mask.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			mask.add_child(_picture)
+		resized.connect(_fit_picture)
+		item_rect_changed.connect(_fit_picture)
+		set_notify_transform(true)
+		call_deferred("_fit_picture")
+	else:
+		add_child(viewport)
 	var environment := WorldEnvironment.new()
 	environment.environment = Environment.new()
 	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -162,6 +194,21 @@ func _ready() -> void:
 			sparks.append(spark)
 
 	_fit_camera()
+
+func _fit_picture() -> void:
+	if not crisp or not is_inside_tree() or size.x <= 0 or size.y <= 0: return
+	var xf := get_global_transform_with_canvas()
+	var k := xf.get_scale()
+	var pixels := (size*k).round()
+	viewport.size = Vector2i(maxi(1,int(pixels.x)),maxi(1,int(pixels.y)))
+	# 화면 위 시작점을 정수 픽셀로 맞춤
+	var origin := xf.origin
+	var snap := (origin.round()-origin)/k
+	_picture.position = snap
+	_picture.size = pixels/k
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and crisp: _fit_picture()
 
 func _fit_camera() -> void:
 	if camera and size.y>0: camera.size = maxf(3.2,2.8*size.x/size.y) if detail_mode else maxf(7.0,4.1*size.x/size.y)
