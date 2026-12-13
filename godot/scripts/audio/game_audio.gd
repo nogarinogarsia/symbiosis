@@ -105,7 +105,8 @@ func play(effect := "care") -> void:
 func _process(_dt: float) -> void:
 	if not world or not world.player: return
 	var at := world.player.position
-	var moving := has_position and Vector2(at.x-last_position.x,at.z-last_position.z).length()>.001 and world.enabled and not world.suspended and not world.activities.seated
+	# 집사가 실제로 움직이면 걸음 소리 (튜토리얼 연출 중 자동으로 걸을 때 포함). 교배 중(연출·미니게임)엔 없음
+	var moving := has_position and Vector2(at.x-last_position.x,at.z-last_position.z).length()>.001 and not world.suspended and music_duck >= 1.0 and not world.activities.seated
 	last_position = at; has_position = true
 	if not moving or not enabled or hidden or volumes["effects"]<=0:
 		steps.stop(); return
@@ -124,6 +125,7 @@ func _process(_dt: float) -> void:
 		steps.play()
 
 func duck_for_breeding(active: bool) -> void:
+	if active and steps: steps.stop()
 	music_duck = .03 if active else 1.0   # 교배 연출 중엔 배경음악이 거의 안 들리게
 	if not music: return
 	if duck_tween and duck_tween.is_valid(): duck_tween.kill()

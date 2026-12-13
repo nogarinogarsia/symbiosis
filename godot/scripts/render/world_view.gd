@@ -80,6 +80,7 @@ var elapsed := 0.0
 var layout: Dictionary
 var terrain: Terrain
 var ambient: WorldAmbient
+var snow: SnowFall   # 크리스마스 맵: 내리는 눈
 var prop_objects: Array = []
 var prop_colliders: Array = []
 var pen_house := {}
@@ -145,6 +146,11 @@ func _ready() -> void:
 	fx = WorldFx.new().setup(self)
 	add_child(fx)
 	snap_camera()
+	if Params.MAP_THEME == "christmas":
+		snow = SnowFall.new()
+		add_child(snow)
+		snow.follow(camera)
+		snow.restart()   # 옮긴 자리에서 미리 내린 눈으로 시작
 
 
 func _hook(name: String, args := []) -> void:
@@ -1985,6 +1991,7 @@ func _process(delta: float) -> void:
 	camera.keep_aspect = Camera3D.KEEP_WIDTH if portrait else Camera3D.KEEP_HEIGHT
 	camera.fov = 40.0 if portrait else 36.0
 	if not cinema: place_camera()
+	if snow: snow.follow(camera)
 	_frustum = camera.get_frustum()
 	var marker := pen_upgrade_anchor + Vector3(0, 2.3, 0)
 	var vp := get_viewport().get_visible_rect().size

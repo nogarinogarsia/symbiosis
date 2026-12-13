@@ -2,6 +2,13 @@
  "note": "크리스마스 맵에만 더하는 소품 (map-layout.json의 props 뒤에 붙음)",
  "props": [
   {
+   "asset": "red_flower_bush",
+   "x": -6.45,
+   "z": 17.95,
+   "ry": 0.0,
+   "s": 1.0
+  },
+  {
    "asset": "snowcat_snuggles",
    "x": 18.3,
    "z": 11.7,
@@ -291,6 +298,7 @@
   }
  ],
  "hide": [
+  "red_flower_bush@-8.12,17.88",
   "apple@16.46,11.37",
   "apple@-7.48,-15.31",
   "apple@24.9,-15.27",
