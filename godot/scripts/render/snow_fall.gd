@@ -7,17 +7,17 @@ const HEIGHT := 13.0               # 땅에서 이만큼 위에서 떨어지기 
 
 
 func _init() -> void:
-	amount = 1400
-	lifetime = 7.0
-	preprocess = 7.0                 # 시작하자마자 화면에 눈이 가득
+	amount = 2000
+	lifetime = 10.0
+	preprocess = 10.0                 # 시작하자마자 화면에 눈이 가득
 	local_coords = false             # 카메라를 따라 움직여도 이미 떨어지는 눈은 제자리
 	emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	emission_box_extents = AREA * 0.5
 	direction = Vector3(0.25, -1, 0.1)
 	spread = 12.0
-	gravity = Vector3(0.12, -0.9, 0)
-	initial_velocity_min = 0.9
-	initial_velocity_max = 1.6
+	gravity = Vector3(0.05, -0.28, 0)
+	initial_velocity_min = 0.4
+	initial_velocity_max = 0.7
 	scale_amount_min = 0.55
 	scale_amount_max = 1.25
 	var curve := Curve.new()          # 생길 때·사라질 때 부드럽게
