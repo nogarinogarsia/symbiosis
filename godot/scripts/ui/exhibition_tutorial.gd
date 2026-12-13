@@ -103,6 +103,10 @@ func _ready() -> void:
 	add_child(say_box)
 	skip_btn = UIKit.button("튜토리얼 건너뛰기", skip, "pale", true)
 	add_child(skip_btn)
+	click_layer = Control.new()
+	click_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	click_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(click_layer)
 	for cid in g.mine:
 		var c: Dictionary = g.cat(cid)
 		match [c["ph"]["id"], c["sex"]]:
@@ -349,7 +353,13 @@ func _draw_hints() -> void:
 
 ## 튜토리얼 중에는 화살표가 가리키는 곳(과 allow로 열어 둔 곳)만 눌림. 막힌 곳을 누르면 화살표가 통통
 var _swallow_release := false
+var click_layer: Control   # 게임과 같은 클릭 반짝임 (튜토리얼 화면 맨 위)
 func _input(ev: InputEvent) -> void:
+	# 게임 중과 같은 클릭 반짝임: 화면·UI 어디를 눌러도 (막힌 곳·프롤로그 포함)
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and is_instance_valid(click_layer):
+		click_layer.move_to_front()
+		var on_ui := get_viewport().gui_get_hovered_control() != null
+		FxBurst.spawn(click_layer, ev.position, {"stars": 5 if on_ui else 4, "spread": 22 if on_ui else 16, "star_size": 10 if on_ui else 9, "life": 0.5 if on_ui else 0.4, "rings": 26.0 if on_ui else 0.0})
 	if _tap_wait and ((ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventKey and ev.pressed and not ev.echo)):
 		if skip_btn.is_visible_in_tree() and ev is InputEventMouseButton and skip_btn.get_global_rect().has_point(ev.position):
 			return
