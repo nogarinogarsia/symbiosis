@@ -23,7 +23,7 @@ const FATHER_KEYS := [[1.1, .46, .856, FACE_RIGHT], [1.3, .455, .836, FACE_AWAY]
 const MOTHER_KEYS := [[1.1, .5625, .864, FACE_LEFT], [1.3, .53, .854, FACE_AWAY], [1.5, .50, .854, FACE_AWAY], [1.7, .485, .834, FACE_AWAY], [1.9, .483, .759, FACE_AWAY]]
 const FATHER_FADE := Vector2(1.45, 1.65)
 const MOTHER_FADE := Vector2(1.7, 1.95)
-const CUES := [[0.15, "care"], [0.6, "meow2"], [1.5, "door"], [2.9, "breed"], [KITTEN_AT, "baby"]]
+const CUES := [[0.15, "care"], [0.6, "meow2"], [2.9, "breed"], [KITTEN_AT, "baby"]]   # 문 소리(나무 걸음 소리) 뺌
 
 var camera: Camera3D
 var video: VideoStreamPlayer

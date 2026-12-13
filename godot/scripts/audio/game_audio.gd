@@ -59,7 +59,7 @@ func set_volumes(value) -> void:
 	if not music: return
 	music.volume_db = linear_to_db(maxf(.00001,volumes["music"]*.45*music_duck))
 	music.stream_paused = hidden or not enabled or volumes["music"]<=0
-	steps.volume_db = linear_to_db(maxf(.00001,volumes["effects"]*.24))
+	steps.volume_db = linear_to_db(maxf(.00001,volumes["effects"]*_step_gain()))
 	if volumes["effects"]<=0:
 		steps.stop()
 		for player in players: player.stop()
@@ -121,8 +121,12 @@ func _process(_dt: float) -> void:
 		steps.stream.loop = true
 		steps.set_meta("file",file)
 	if not steps.playing:
-		steps.volume_db = linear_to_db(volumes["effects"]*.24)
+		steps.volume_db = linear_to_db(volumes["effects"]*_step_gain())
 		steps.play()
+
+## 눈 밟는 소리 파일은 원래 소리가 작아서(평균 크기 절반 정도) 더 크게 틂
+func _step_gain() -> float:
+	return .7 if str(steps.get_meta("file","")) == "se_walk_snow.mp3" else .24
 
 func duck_for_breeding(active: bool) -> void:
 	if active and steps: steps.stop()
