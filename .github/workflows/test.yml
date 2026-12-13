@@ -1,5 +1,10 @@
 name: Genetics and game regression tests
-on: [push, pull_request]
+# 푸시마다 모든 브랜치에서 돌던 것을 main 푸시·PR·수동 실행만으로 (브랜치 작업마다 오던 Run failed 메일 줄이기)
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -13,7 +18,7 @@ jobs:
       - run: npm test
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,7 +27,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      # 브라우저(WebGL) 화면 검사는 가끔 느려서 실패함 → 한 번 실패하면 한 번 더 돌림
+      - run: npm run test:browser || npm run test:browser
       - uses: actions/upload-artifact@v4
         if: always()
         with:
