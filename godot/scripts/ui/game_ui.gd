@@ -458,10 +458,6 @@ func _toggle_dev_panel() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	col.add_child(UIKit.label("DEV", 14, UIKit.INK, true, false))
-	# 게임 모드(시간당 경제) / 전시 모드(과제전 숫자). 누르면 그 모드 저장으로 다시 시작
-	col.add_child(UIKit.label("모드 · 지금 %s" % ("전시 모드" if Params.exhibition else "게임 모드"), 11, UIKit.INK2, true, false))
-	col.add_child(UIKit.pair(UIKit.button("게임 모드", _dev_mode.bind("game"), "pale" if Params.exhibition else "leaf", true),
-		UIKit.button("전시 모드", _dev_mode.bind("exhibition"), "leaf" if Params.exhibition else "pale", true)))
 	col.add_child(UIKit.button("교배 리셋", _dev_action.bind("breed"), "leaf", true))
 	col.add_child(UIKit.button("돈 99999", _dev_action.bind("coins"), "leaf", true))
 	col.add_child(UIKit.button("돈 없애기", _dev_action.bind("nocoins"), "leaf", true))
@@ -476,13 +472,6 @@ func _toggle_dev_panel() -> void:
 	add_child(dev_panel)
 	dev_panel.reset_size()
 	dev_panel.position = Vector2(16, (size.y - dev_panel.size.y) / 2)
-
-
-func _dev_mode(mode: String) -> void:
-	if (mode == "exhibition") == Params.exhibition: return
-	Params.save_mode_pref(mode)
-	g.save()
-	get_tree().reload_current_scene()
 
 
 func _dev_action(kind: String) -> void:
