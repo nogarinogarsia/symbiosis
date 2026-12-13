@@ -1,0 +1,381 @@
+{
+ "note": "크리스마스 맵에만 더하는 소품 (map-layout.json의 props 뒤에 붙음)",
+ "props": [
+  {
+   "asset": "snowcat_snuggles",
+   "x": 18.3,
+   "z": 11.7,
+   "ry": -0.35,
+   "s": 1.0
+  },
+  {
+   "asset": "snowcat_snuggles",
+   "x": 10.4,
+   "z": 8.74,
+   "ry": -0.5,
+   "s": 1.0
+  },
+  {
+   "asset": "snowcat_snuggles",
+   "x": -6.56,
+   "z": -7.58,
+   "ry": 0.4,
+   "s": 1.0
+  },
+  {
+   "asset": "snowcat_muffler",
+   "x": -11.1,
+   "z": 5.03,
+   "ry": 0.7,
+   "s": 0.9
+  },
+  {
+   "asset": "snowcat_muffler",
+   "x": -8.8,
+   "z": 17.6,
+   "ry": 0.3,
+   "s": 0.9
+  },
+  {
+   "asset": "snowcat_muffler",
+   "x": 26.82,
+   "z": 17.67,
+   "ry": -0.02,
+   "s": 0.9
+  },
+  {
+   "asset": "snowcat_snuggles",
+   "x": 14.91,
+   "z": -5.6,
+   "ry": -0.49,
+   "s": 1.0
+  },
+  {
+   "asset": "snowcat_muffler",
+   "x": 1.5,
+   "z": 19.61,
+   "ry": -0.41,
+   "s": 0.9
+  },
+  {
+   "asset": "snowcat_snuggles",
+   "x": 10.27,
+   "z": -16.12,
+   "ry": -0.0,
+   "s": 1.0
+  },
+  {
+   "asset": "snowcat_muffler",
+   "x": -22.35,
+   "z": -16.23,
+   "ry": 0.0,
+   "s": 0.9
+  },
+  {
+   "asset": "snowcat_snuggles",
+   "x": 27.99,
+   "z": -16.05,
+   "ry": 0.0,
+   "s": 1.0
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 12.38,
+   "z": 20.5,
+   "ry": 0.0,
+   "s": 0.62
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 13.17,
+   "z": 20.5,
+   "ry": 0.0,
+   "s": 0.52
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 13.85,
+   "z": 20.5,
+   "ry": 0.0,
+   "s": 0.44
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 14.44,
+   "z": 20.5,
+   "ry": 0.0,
+   "s": 0.38
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 14.97,
+   "z": 20.5,
+   "ry": 0.0,
+   "s": 0.33
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 15.44,
+   "z": 20.5,
+   "ry": 0.0,
+   "s": 0.28
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 7.116,
+   "z": 10.948,
+   "ry": -0.287,
+   "s": 0.32,
+   "on": {
+    "asset": "stone_wall_straight",
+    "x": 6.47,
+    "z": 11.36
+   },
+   "lift": 0.924
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 6.675,
+   "z": 11.229,
+   "ry": -0.287,
+   "s": 0.32,
+   "on": {
+    "asset": "stone_wall_straight",
+    "x": 6.47,
+    "z": 11.36
+   },
+   "lift": 0.926
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 6.234,
+   "z": 11.511,
+   "ry": -0.287,
+   "s": 0.32,
+   "on": {
+    "asset": "stone_wall_straight",
+    "x": 6.47,
+    "z": 11.36
+   },
+   "lift": 0.929
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 5.793,
+   "z": 11.792,
+   "ry": -0.287,
+   "s": 0.32,
+   "on": {
+    "asset": "stone_wall_straight",
+    "x": 6.47,
+    "z": 11.36
+   },
+   "lift": 0.929
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": -1.923,
+   "z": 13.339,
+   "ry": 0.335,
+   "s": 0.32,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": -1.4,
+    "z": 13.4
+   },
+   "lift": 1.379
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": -1.403,
+   "z": 13.4,
+   "ry": 0.335,
+   "s": 0.32,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": -1.4,
+    "z": 13.4
+   },
+   "lift": 1.391
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": -0.884,
+   "z": 13.46,
+   "ry": 0.335,
+   "s": 0.32,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": -1.4,
+    "z": 13.4
+   },
+   "lift": 1.384
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": -0.364,
+   "z": 13.521,
+   "ry": 0.335,
+   "s": 0.32,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": -1.4,
+    "z": 13.4
+   },
+   "lift": 1.377
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 0.156,
+   "z": 13.582,
+   "ry": 0.335,
+   "s": 0.32,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": -1.4,
+    "z": 13.4
+   },
+   "lift": 1.372
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 16.836,
+   "z": 14.621,
+   "ry": 0.337,
+   "s": 0.32,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": 18.4,
+    "z": 14.66
+   },
+   "lift": 1.374
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 17.359,
+   "z": 14.634,
+   "ry": 0.337,
+   "s": 0.32,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": 18.4,
+    "z": 14.66
+   },
+   "lift": 1.376
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 17.882,
+   "z": 14.647,
+   "ry": 0.337,
+   "s": 0.32,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": 18.4,
+    "z": 14.66
+   },
+   "lift": 1.379
+  },
+  {
+   "asset": "snowcat_kitten",
+   "x": 18.405,
+   "z": 14.66,
+   "ry": 0.337,
+   "s": 0.32,
+   "on": {
+    "asset": "stone_retaining_wall",
+    "x": 18.4,
+    "z": 14.66
+   },
+   "lift": 1.391
+  }
+ ],
+ "hide": [
+  "apple@16.46,11.37",
+  "apple@-7.48,-15.31",
+  "apple@24.9,-15.27",
+  "apple@30.54,-16.02",
+  "apple@34.47,12.89",
+  "apple@28.79,-0.51",
+  "apple@31.94,0.98",
+  "apple@-12.92,-33.55",
+  "apple@-12.97,-30.66",
+  "apple@-16.27,-31.89",
+  "apple@-30.06,-2.33",
+  "apple@-20.67,23.27",
+  "apple@34.98,-31.28",
+  "apple@34.8,-30.86",
+  "apple@-37.28,-32.93",
+  "apple@-39.37,-30.06",
+  "apple@-39.68,-34.11",
+  "apple@15.97,-1.8",
+  "apple@14.92,-2.19",
+  "apple@7.49,-25.49",
+  "apple@-37.31,-24.38",
+  "apple@-34.87,-23.45",
+  "apple@-37.2,-26.67",
+  "apple@-32.39,15.8",
+  "apple@-32.52,15.3",
+  "apple@34.33,22.93",
+  "apple@-36.06,3.71",
+  "apple@-28.89,25.21",
+  "apple@-27.83,23.3",
+  "apple@-25.4,11.8",
+  "apple@-25.6,13.3",
+  "apple@14.53,-10.96",
+  "apple@14.63,-12.02",
+  "tall_grass_clump@-17.1,-22.4",
+  "tall_grass_clump@-24.3,0.6",
+  "tall_grass_clump@-28.29,-11.19",
+  "tall_grass_clump@-14.4,-11.44",
+  "tall_grass_clump@-7.89,-11.31",
+  "tall_grass_clump@25.3,2.1",
+  "tall_grass_clump@-23.59,8.33",
+  "tall_grass_clump@-19.62,9.55",
+  "tall_grass_clump@-11.6,11.23",
+  "tall_grass_clump@-1.66,12.22",
+  "tall_grass_clump@36.24,13.99",
+  "tall_grass_clump@-13.9,13.32",
+  "tall_grass_clump@-1.97,14.8",
+  "tall_grass_clump@15.8,13.4",
+  "tall_grass_clump@-27.52,-28.05",
+  "tall_grass_clump@-16.13,-28.21",
+  "tall_grass_clump@30.33,-28.07",
+  "tall_grass_clump@-3.09,-10.49",
+  "tall_grass_clump@9.8,-7.36",
+  "tall_grass_clump@15.76,-2.45",
+  "tall_grass_clump@20.11,-6.08",
+  "tall_grass_clump@10.74,9.92",
+  "tall_grass_clump@12.46,4.81",
+  "tall_grass_clump@-4.4,15.74",
+  "tall_grass_clump@7.5,14.48",
+  "tall_grass_clump@29.8,4.52",
+  "tall_grass_clump@20.06,16.31",
+  "tall_grass_clump@-7.34,15.6",
+  "tall_grass_clump@-12.61,1.9",
+  "tall_grass_clump@8.89,-17.35",
+  "tall_grass_clump@-0.8,-16.07",
+  "tall_grass_clump@-4.86,-18.38",
+  "tall_grass_clump@4.58,-22.43",
+  "tall_grass_clump@23.15,-20.71",
+  "tall_grass_clump@28.25,-17.43",
+  "tall_grass_clump@14.13,-26.95",
+  "tall_grass_clump@19.21,-31.11",
+  "apple_tree@-11.1,-7.8",
+  "fir_tree@-5.8,-26.4",
+  "apple_tree@-21.8,15.8",
+  "apple_tree@-29,-4",
+  "fir_tree@11.63,-22.41",
+  "fir_tree@-10.46,-31.64",
+  "fir_tree@1.36,-31.74",
+  "apple_tree@21.39,-31.58",
+  "apple_tree@27.2,-25.4",
+  "apple_tree@16.9,-6.93",
+  "fir_tree@-30.74,-31.89",
+  "apple_tree@8.6,-26.2",
+  "apple_tree@-22.8,-26.3",
+  "apple_tree@-39.05,-31.9",
+  "fir_tree@-36.5,-22",
+  "tall_grass_clump@6.1,-10.3"
+ ]
+}

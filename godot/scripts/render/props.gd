@@ -21,6 +21,8 @@ static func catalog() -> Array:
 			var data = JSON.parse_string(FileAccess.get_file_as_string(path))
 			if data is Dictionary:
 				_catalog = data.get("assets", [])
+		# theme 이 붙은 에셋(크리스마스 고양이 눈사람 등)은 그 테마 맵에서만 씀
+		_catalog = _catalog.filter(func(a): return not a.has("theme") or a["theme"] == Params.MAP_THEME)
 		for asset in _catalog: _catalog_by_id[asset["id"]] = asset
 	return _catalog
 
@@ -53,7 +55,7 @@ static func _template(id: String) -> Node3D:
 	var e := entry(id)
 	var t: Node3D = null
 	if not e.is_empty():
-		var path: String = BASE + e["file"]
+		var path: String = ThemeAssets.path(BASE + e["file"])
 		if ResourceLoader.exists(path):
 			var scene = AssetPreload.get_resource(path)
 			if scene is PackedScene:

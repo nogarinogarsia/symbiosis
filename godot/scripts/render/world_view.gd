@@ -114,12 +114,12 @@ func _ready() -> void:
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color("bfe6f5")
+	env.environment.background_color = Color("c9dceb") if Params.MAP_THEME == "christmas" else Color("bfe6f5")
 	env.environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	add_child(env)
 	camera = Camera3D.new()
 	camera.fov = 36
-	camera.near = 0.1
+	camera.near = 1.2   # 0.1 → 1.2: 깊이 정밀도 ↑ (일부 그래픽카드에서 바닥끼리 깜빡이는 문제). 카메라는 늘 7m 넘게 떨어져 있음
 	camera.far = 200
 	add_child(camera)
 	camera.current = true
@@ -131,7 +131,6 @@ func _ready() -> void:
 	_build_decor()
 	_build_buildings()
 	_build_pens()
-	if Params.MAP_THEME == "christmas": _build_christmas()
 	# 집사: Blender 캐릭터(main_human_garden.glb)가 있으면 그걸로, 없으면 코드 아바타
 	player = HumanModel.build_main()
 	if player == null:
@@ -197,7 +196,7 @@ func _grass_texture() -> ImageTexture:
 func _ground_tex(name) -> Texture2D:
 	if not (name is String) or name == "":
 		return null
-	var path: String = TEXTURE_DIR + name
+	var path: String = ThemeAssets.path(TEXTURE_DIR + name)
 	if not ResourceLoader.exists(path):
 		push_warning("바닥 텍스처를 불러오지 못했어요: " + name)
 		return null
@@ -284,27 +283,9 @@ func _build_ground() -> void:
 		mat = ToonMat.basic(Color(1, 1, 1), {"map": _grass_texture(), "map_repeat": Vector2(26, 20)})
 	for part in parts:
 		if not part.positions.is_empty():
-			add_child(ToonMat.mesh_node(part, ToonMat.basic(Color("#eef3e7")) if Params.MAP_THEME == "christmas" else mat))
+			add_child(ToonMat.mesh_node(part, mat))   # 크리스마스 맵은 눈밭 텍스처(테마 grass_soft.png)로 바뀜
 	_build_paths(layout["paths"])
 	_build_roads(layout.get("roads", []), layout.get("plazas", []))
-
-
-func _build_christmas() -> void:
-	var home: Dictionary = layout["places"]["home"]
-	var x: float = home["x"] - 8
-	var z: float = home["z"] + 4
-	var tree := ToonMat.group(Vector3(x,T(x,z),z))
-	add_child(tree)
-	for i in 3:
-		tree.add_child(ToonMat.mesh_node(ThreeGeo.cone(1.4-i*0.3,1.8,12),ToonMat.toon(0x536b42),Vector3(0,1.0+i*0.8,0)))
-	tree.add_child(ToonMat.mesh_node(ThreeGeo.sphere(0.22,10,8),ToonMat.basic(Color("#f7d25c")),Vector3(0,3.6,0)))
-	for i in 12:
-		var angle: float = i*2.4
-		var y: float = 0.7+(i%4)*0.65
-		var r: float = 1.35-y*0.28
-		tree.add_child(ToonMat.mesh_node(ThreeGeo.sphere(0.11,8,6),ToonMat.basic(Color("#ed947b") if i%2 else Color("#f7d25c")),Vector3(cos(angle)*r,y,sin(angle)*r)))
-	for i in 3:
-		tree.add_child(ToonMat.mesh_node(ThreeGeo.box(0.5,0.5,0.5),ToonMat.toon([0xd9927b,0xb7c895,0xe9c56e][i]),Vector3(-1+i*0.7,0.25,1.1)))
 
 
 ## 지형 바닥 메시(170×130, 0.5칸 격자)가 실제로 그려지는 높이: 격자 칸의 두 삼각형(대각선 왼아래-오른위)을 그대로 보간
@@ -430,8 +411,8 @@ func _build_roads(roads: Array, plazas: Array) -> void:
 	road_mats = {"sand": mk.call(0xe8d3a2), "stone": mk.call(0xeee3cf), "stoneRim": mk.call(0xd9c6a3), "grass": mk.call(0xa9cf6c)}
 	var G: Dictionary = layout.get("ground", {})
 	var path_tex := _ground_tex(G.get("path"))
-	if path_tex:   # 흙길 텍스처: 반복 크기는 UV(월드 좌표)에서 정함
-		road_mats["road"] = ToonMat.toon(Color(1, 1, 1), _soft({"double_sided": true, "view_bias": ROAD_BIAS, "map": path_tex}))
+	if path_tex:   # 흙길 텍스처: 반복 크기는 UV(월드 좌표)에서 정함. 크리스마스는 가장자리를 눈이 불규칙하게 덮으며 옅어짐 (웹 softEdge)
+		road_mats["road"] = ToonMat.toon(Color(1, 1, 1), _soft({"double_sided": true, "view_bias": ROAD_BIAS, "map": path_tex, "soft_edge": Params.MAP_THEME == "christmas"}))
 	var M := road_mats
 	var road_mat: Material = M.get("road", M["sand"])
 	# 텍스처를 쓰는 둥근 바닥은 재질을 따로 만듦
@@ -442,6 +423,8 @@ func _build_roads(roads: Array, plazas: Array) -> void:
 		return ToonMat.toon(Color(1, 1, 1), _soft({"double_sided": true, "view_bias": ROAD_BIAS, "map": tex}))
 	var disc := func(r: float, mat: Material, x: float, y: float, z: float, tile: float) -> void:
 		var g := ThreeGeo.circle(r, 48).rotate_x(-PI / 2)
+		for i in g.positions.size():   # 가장자리까지 거리 (크리스마스 길 재질만 씀)
+			g.uv2s.append(Vector2(r - Vector2(g.positions[i].x, g.positions[i].z).length(), 0))
 		if tile > 0:
 			for i in g.positions.size():
 				g.uvs[i] = Vector2((g.positions[i].x + x) / tile, -(g.positions[i].z + z) / tile)
@@ -481,7 +464,7 @@ func _build_roads(roads: Array, plazas: Array) -> void:
 		var w: float = road["w"]
 		# 길 띠를 가로로도 촘촘히 나누고, 바닥 격자 사이 높이 중 가장 높은 값에 맞춤 → 절벽·비탈에서 잔디가 길을 뚫고 올라오지 않음
 		var n := maxi(8, ceili(lens[lens.size() - 1] / 0.3))
-		var C := maxi(2, ceili(w / 0.35))
+		var C := maxi(4, ceili(w / 0.25))
 		var g := ThreeGeo.new()
 		for i in n + 1:
 			var p := curve.get_point_at(float(i) / n)
@@ -495,15 +478,26 @@ func _build_roads(roads: Array, plazas: Array) -> void:
 				var y: float = h_at.call(x, z)
 				g.positions.append(Vector3(x, y, z))
 				g.uvs.append(Vector2(x / PATH_TILE, (-z + SLOPE_UV * y) / PATH_TILE))   # 비탈에서 흙길 무늬 늘어남 방지
+				g.uv2s.append(Vector2((1.0 - absf(f)) * w / 2, 0))   # 가장자리까지 거리
 			if i > 0:
 				for j in C:
 					var a := (i - 1) * (C + 1) + j
 					var b := a + C + 1
 					g.indices.append_array([a, a + 1, b, a + 1, b + 1, b])
 		_compute_normals(g)
-		add_child(ToonMat.mesh_node(g, road_mat, Vector3(0, road_lift, 0)))
+		# 크리스마스 길은 가장자리가 반투명이라 카메라 거리로 그리는 순서가 바뀜 → 교차로에서 위에 보이는 길이 움직일 때마다 바뀌던 문제.
+		# 길마다 그리는 순서(render_priority)를 고정: 띠 = 2i+1, 둥근 끝 = 2i (나중 길이 늘 위).
+		# 맨 아래 순서(RENDER_PRIORITY_MIN)부터 써서, 길 위의 다른 반투명 표시(도착 고리 등)는 늘 길보다 나중에(위에) 그려짐
+		var strip_mat: Material = road_mat
+		var end_mat: Material = road_mat
+		if Params.MAP_THEME == "christmas" and road_mat is ShaderMaterial:
+			strip_mat = road_mat.duplicate()
+			strip_mat.render_priority = mini(Material.RENDER_PRIORITY_MIN + road_index * 2 + 1, -1)
+			end_mat = road_mat.duplicate()
+			end_mat.render_priority = mini(Material.RENDER_PRIORITY_MIN + road_index * 2, -1)
+		add_child(ToonMat.mesh_node(g, strip_mat, Vector3(0, road_lift, 0)))
 		for e in [road["pts"][0], road["pts"][road["pts"].size() - 1]]:   # 둥근 끝
-			disc.call(w / 2, road_mat, e[0], road_lift, e[1], PATH_TILE)
+			disc.call(w / 2, end_mat, e[0], road_lift, e[1], PATH_TILE)
 
 
 ## 흙길: 배치 데이터의 사각형들
@@ -516,6 +510,7 @@ func _build_paths(paths: Array) -> void:
 
 ## 배경 에셋 배치. 파일이 없거나 실패한 에셋은 건너뜀(게임은 계속)
 func _load_props(props: Array) -> void:
+	props = ThemeAssets.apply_props(props)   # 크리스마스 맵: 눈사람 등 더하고, 떨어진 사과·풀 일부·나무 일부 뺌
 	var home: Dictionary = pens["mine"]
 	var gate: Vector2 = home["gate"]
 	pen_upgrade_anchor = Vector3(gate.x, home.get("baseY", 0.0), gate.y)
@@ -580,6 +575,8 @@ func _add_pen_props(pen: Dictionary) -> void:
 
 ## 에셋 높이: 지형 높이 + 마당 잔디 두께. 축대·계단은 경계에 걸치므로 아래층 높이에 세움
 func _prop_y(item: Dictionary) -> float:
+	if item.has("on"):   # 다른 에셋 위에 올린 것 (예: 돌담 위 미니 눈사람): 그 에셋 높이 + lift
+		return _prop_y(item["on"]) + float(item.get("lift", 0.0))
 	var x: float = item["x"]
 	var z: float = item["z"]
 	var low: bool = item["asset"] == "stone_retaining_wall" or item["asset"] == "stone_wood_steps"
@@ -853,7 +850,8 @@ func _build_garden_pen(id: String, cx: float, cz: float, title: String, key: Str
 	# 뒤쪽 가운데 열린 집 (정면 = 문 쪽). 집 회전은 키아트처럼 광장 쪽으로 살짝
 	var house_id: String = pen_house.get(id, look.get("house", MapLayout.GARDEN["house"]))
 	var he := Props.entry(house_id)
-	var hry: float = look.get("hry", 0.0) if id == "mine" else pen_house_ry.get(id, 0.0)
+	# 2026-12-02 웹과 같게: 집은 정면으로 세워 뒤 울타리에 붙임 (비스듬히 돌리면 집 뒤 틈에 고양이가 숨음)
+	var hry := 0.0
 	var HS := Props.asset_scale(house_id) * hsc
 	var hw2 := 5.0
 	var hd2 := 5.0

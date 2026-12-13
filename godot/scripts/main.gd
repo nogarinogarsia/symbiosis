@@ -18,6 +18,10 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		scale = float(JavaScriptBridge.eval("window.NYANG_RENDER_DPR || window.devicePixelRatio || 1", true))
 	get_window().content_scale_factor = maxf(1.0, scale)
+	# 맵 테마(크리스마스)를 미리 불러오기 전에 정함: 테마 파일로 바꿔 끼운 모델을 미리 불러오도록
+	Params.MAP_THEME = "christmas" if "--christmas" in OS.get_cmdline_user_args() else "normal"
+	if OS.has_feature("web") and str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('theme') || ''",true)) == "christmas": Params.MAP_THEME = "christmas"
+	if OS.has_feature("web") and str(JavaScriptBridge.eval("location.pathname",true)).contains("/christmas"): Params.MAP_THEME = "christmas"   # .../christmas/ 주소로 올린 빌드
 	AssetPreload.start(AssetPreload.game_assets())   # 최적화: 큰 모델을 여러 스레드에서 미리 불러옴
 	add_child(Thumbnails.new())
 	audio = GameAudio.new()
@@ -36,8 +40,6 @@ func _ready() -> void:
 	# 전시(아케이드) 모드: 설치형(EXE·에디터 실행) 전시 모드에서만. 웹 링크·모바일은 지금 그대로
 	GameState.arcade = Params.exhibition and not OS.has_feature("web")
 	# Exhibition timing and village theme are independent settings.
-	Params.MAP_THEME = "christmas" if "--christmas" in OS.get_cmdline_user_args() else "normal"
-	if OS.has_feature("web") and str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('theme') || ''",true)) == "christmas": Params.MAP_THEME = "christmas"
 	var capture := OS.get_environment("NYANG_CAPTURE") != "" or OS.get_environment("NYANG_BENCH") != "" or web_review != ""
 	g = GameState.new(GameState.MemoryStorage.new() if capture else null)   # 화면 캡처 실행은 실제 저장을 건드리지 않음
 	GameState.current = g

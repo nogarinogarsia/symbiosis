@@ -25,18 +25,18 @@ static func get_resource(path: String) -> Resource:
 
 ## 이번 판에 쓸 모델 목록: 고양이·집사·이웃(무작위로 고른 5명)·맵 배치에 쓴 배경 에셋
 static func game_assets() -> Array:
-	var out := [ModelCat.ADULT_PATH, ModelCat.KITTEN_PATH, HumanModel.MAIN_PATH, GrandmaModel.PATH]
+	var out := [ModelCat.ADULT_PATH, ModelCat.KITTEN_PATH, HumanModel.main_path(), GrandmaModel.model_path()]
 	var layout := MapLayout.current()
 	var slots: Array = layout["places"]["neighbors"].get("slots", [])
 	HumanModel.choose_npcs(slots.size() if not slots.is_empty() else 5)
 	out.append_array(HumanModel.chosen_paths())
 	var ids := {}
-	for item in layout["props"]:
+	for item in ThemeAssets.apply_props(layout["props"]):
 		ids[item["asset"]] = true
 	for id in MapLayout.place_asset_ids(layout):
 		ids[id] = true
 	for id in ids:
 		var e := Props.entry(id)
 		if not e.is_empty():
-			out.append(Props.BASE + e["file"])
+			out.append(ThemeAssets.path(Props.BASE + e["file"]))
 	return out

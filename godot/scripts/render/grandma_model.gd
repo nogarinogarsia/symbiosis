@@ -1,13 +1,19 @@
 class_name GrandmaModel
 extends Node3D
 const PATH := "res://assets/models/grandma/npc_03_ash_beige_261203.glb"
+const SMILE := "res://assets/models/grandma/npc_03_ash_beige.png"
+
+
+## 크리스마스 맵이면 노르딕 할머니 (ThemeAssets)
+static func model_path() -> String:
+	return ThemeAssets.grandma().get("glb", PATH)
 var animation: AnimationPlayer
 var face_materials: Array = []
 var neutral: Array = []
 
 func _ready() -> void:
-	var body: Node3D = (AssetPreload.get_resource(PATH) as PackedScene).instantiate()
-	body.scale = Vector3.ONE*1.257861635
+	var body: Node3D = (AssetPreload.get_resource(model_path()) as PackedScene).instantiate()
+	body.scale = Vector3.ONE*float(ThemeAssets.grandma().get("scale", 1.257861635))
 	add_child(body)
 	Props.toonify(body,"smooth")
 	for mesh in body.find_children("*","MeshInstance3D",true,false):
@@ -29,7 +35,8 @@ func _ready() -> void:
 
 func greet() -> void:
 	if not animation: return
-	for material in face_materials: material.set_shader_parameter("map",preload("res://assets/models/grandma/npc_03_ash_beige.png"))
+	var smile: Texture2D = load(ThemeAssets.grandma().get("smile", SMILE))
+	for material in face_materials: material.set_shader_parameter("map",smile)
 	animation.play("Greet",.18)
 
 func _process(dt: float) -> void:

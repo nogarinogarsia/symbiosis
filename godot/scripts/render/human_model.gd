@@ -14,17 +14,18 @@ const NPC_DIR := DIR + "npcs/"
 const MAIN_SMILE := DIR + "main_human_wave_smile.png"
 
 
-## 집사·이웃 모델 경로 (모델은 그대로: 테마 교체 없음)
+## 크리스마스 맵이면 겨울 옷 집사·이웃 (ThemeAssets)
 static func main_path() -> String:
-	return MAIN_PATH
+	return ThemeAssets.main_human().get("glb", MAIN_PATH)
 
 
 static func main_smile_path() -> String:
-	return MAIN_SMILE
+	return ThemeAssets.main_human().get("smile", MAIN_SMILE)
 
 
 static func npc_dir() -> String:
-	return NPC_DIR
+	var d := ThemeAssets.npc_dir()
+	return d if d != "" else NPC_DIR
 ## 모델 키 2.0m → 게임 단위 약 2.4 (예전 코드 아바타 키와 비슷)
 const HUMAN_SCALE := 1.2
 const WALK_SPEED := 0.946 * HUMAN_SCALE   # Walk 한 바퀴에 실제로 나아가는 속도 (player_metrics.json)

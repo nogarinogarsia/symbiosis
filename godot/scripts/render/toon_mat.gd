@@ -7,6 +7,7 @@ const SHADERS := {
 	"double": preload("res://shaders/toon_double.gdshader"),
 	"alpha": preload("res://shaders/toon_alpha.gdshader"),
 	"alpha_double": preload("res://shaders/toon_alpha_double.gdshader"),
+	"road_soft": preload("res://shaders/road_soft.gdshader"),   # 크리스마스 길: 가장자리를 눈이 덮으며 옅어짐
 }
 
 
@@ -24,6 +25,7 @@ static func make(color, opts := {}) -> ShaderMaterial:
 	var transparent: bool = opts.get("transparent", false)
 	var double: bool = opts.get("double_sided", false)
 	var key := ("alpha" if transparent else "opaque") if not double else ("alpha_double" if transparent else "double")
+	if opts.get("soft_edge", false): key = "road_soft"
 	var m := ShaderMaterial.new()
 	m.shader = SHADERS[key]
 	m.set_shader_parameter("albedo", color_of(color))
@@ -73,6 +75,10 @@ static func from_gltf(src: Material, mode := "toon", vertex_color := false) -> S
 		elif b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 			opts["transparent"] = true
 	opts["vertex_color"] = vertex_color   # three: 지오메트리에 color가 있으면 vertexColors
+	# 재질 이름이 glow_ 로 시작하면 glTF 발광 색 유지 (트리 꼬마전구 등, 웹 props.js 와 같음)
+	if src is BaseMaterial3D and src.resource_name.begins_with("glow_") and (src as BaseMaterial3D).emission_enabled:
+		opts["emissive"] = (src as BaseMaterial3D).emission
+		opts["emissive_intensity"] = maxf(1.0, (src as BaseMaterial3D).emission_energy_multiplier)
 	if mode == "basic":
 		opts["lit"] = false
 	elif mode == "smooth":

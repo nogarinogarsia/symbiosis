@@ -1648,6 +1648,90 @@
       "tris": 572,
       "collider": "none",
       "bytes": 50772
+    },
+    {
+      "id": "snowcat_snuggles",
+      "name": "목도리 고양이 눈사람",
+      "category": "prop",
+      "file": "snowcat_snuggles.glb",
+      "thumb": null,
+      "size": [
+        0.629,
+        1.0,
+        0.635
+      ],
+      "bbox": {
+        "min": [
+          -0.314,
+          0.0,
+          -0.317
+        ],
+        "max": [
+          0.314,
+          1.0,
+          0.317
+        ]
+      },
+      "tris": 4232,
+      "collider": "solid",
+      "bytes": 197700,
+      "theme": "christmas"
+    },
+    {
+      "id": "snowcat_kitten",
+      "name": "아기 고양이 눈사람",
+      "category": "prop",
+      "file": "snowcat_kitten.glb",
+      "thumb": null,
+      "size": [
+        0.841,
+        1.0,
+        0.841
+      ],
+      "bbox": {
+        "min": [
+          -0.42,
+          0.0,
+          -0.42
+        ],
+        "max": [
+          0.42,
+          1.0,
+          0.42
+        ]
+      },
+      "tris": 2860,
+      "collider": "solid",
+      "bytes": 232936,
+      "theme": "christmas"
+    },
+    {
+      "id": "snowcat_muffler",
+      "name": "엎드린 목도리 고양이 눈사람",
+      "category": "prop",
+      "file": "snowcat_muffler.glb",
+      "thumb": null,
+      "size": [
+        0.949,
+        1.0,
+        1.371
+      ],
+      "bbox": {
+        "min": [
+          -0.475,
+          0.0,
+          -0.686
+        ],
+        "max": [
+          0.475,
+          1.0,
+          0.686
+        ]
+      },
+      "tris": 4822,
+      "collider": "solid",
+      "bytes": 409124,
+      "theme": "christmas"
     }
   ]
 }

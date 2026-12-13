@@ -7,6 +7,7 @@ extends RefCounted
 var positions := PackedVector3Array()
 var normals := PackedVector3Array()
 var uvs := PackedVector2Array()
+var uv2s := PackedVector2Array()   # 선택: 두 번째 UV (크리스마스 길: x = 가장자리까지 거리)
 var indices := PackedInt32Array()
 var _mesh: ArrayMesh
 
@@ -30,6 +31,8 @@ func _build_mesh() -> ArrayMesh:
 	for uv in uvs:
 		flipped.append(Vector2(uv.x, 1.0 - uv.y))   # three: v=1이 이미지 윗줄 → Godot: v=0이 윗줄
 	arrays[Mesh.ARRAY_TEX_UV] = flipped
+	if uv2s.size() == positions.size():
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2s
 	var idx := PackedInt32Array()
 	for i in range(0, indices.size(), 3):            # Godot은 시계 방향이 앞면
 		idx.append(indices[i])
