@@ -6,7 +6,7 @@ extends RefCounted
 const KEY := "catgene-save-v1"
 const NPC_DEF := [
 	{"id": "n1", "name": "지우", "icon": "🌰"}, {"id": "n2", "name": "지혜", "icon": "☁️"}, {"id": "n3", "name": "하은", "icon": "🍑"},
-	{"id": "n4", "name": "아형", "icon": "🍬"}, {"id": "n5", "name": "미루", "icon": "🎀"},
+	{"id": "n4", "name": "아형", "icon": "🍬"}, {"id": "n5", "name": "김윤지 교수님", "icon": "🎀"},
 ]
 
 static var current: GameState
@@ -367,7 +367,7 @@ func import_save(raw) -> String:
 	shop = data["shop"].duplicate()
 	npcs = data["npcs"].duplicate(true)
 	# Stable NPC identities keep their cats and IDs across the name update.
-	for i in mini(4,npcs.size()): npcs[i]["name"] = NPC_DEF[i]["name"]
+	for i in mini(NPC_DEF.size(),npcs.size()): npcs[i]["name"] = NPC_DEF[i]["name"]
 	dex = {}
 	for old_key in data["dex"]:
 		var e: Dictionary = data["dex"][old_key]

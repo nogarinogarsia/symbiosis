@@ -287,6 +287,8 @@ func _on_showcase_input(e: InputEvent) -> void:
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		# 튜토리얼 중에는 튜토리얼이 같은 반짝임을 맨 위에 그림 (막힌 곳을 눌러도 나오게, 두 번 겹치지 않게)
+		if is_instance_valid(tutorial): return
 		# 창(게시판 등)이 나중에 추가돼도 반짝임이 항상 맨 위에 보이게
 		click_layer.move_to_front()
 		var on_ui := get_viewport().gui_get_hovered_control() != null
