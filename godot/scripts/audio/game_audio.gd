@@ -3,7 +3,7 @@ extends Node
 ## User-provided Drive tracks. Only unlock after the first intentional input.
 static var current: GameAudio
 const DIR := "res://assets/audio/"
-const MUSIC := ["bgm1.wav","bgm2.mp3"]
+const MUSIC := ["bgm_christmas.wav"]   # 크리스마스 전시 버전 BGM
 const EFFECTS := {"click":"click.mp3","close":"click2.mp3","select":"select.mp3","error":"select2.mp3","care":"meow.mp3","baby":"baby.mp3","feed":"meow.mp3","play":"meow.mp3","yarn":"meow.mp3","pet":"meow.mp3","clean":"click3.mp3","income":"coin.mp3","buy":"coin2.mp3","sell":"coin2.mp3","breed":"breed.mp3","meow2":"meow.mp3","door":"wood.mp3","birth":"baby.mp3","level":"level.mp3","discover":"magic.mp3","vote":"click3.mp3","harvest":"click2.mp3","store":"click3.mp3","sit":"click2.mp3","stand":"click2.mp3","follow":"meow.mp3","arrive":"select2.mp3","book":"select.mp3","save":"select2.mp3"}
 var enabled := false
 var hidden := false
@@ -114,7 +114,7 @@ func _process(_dt: float) -> void:
 			if object.get_meta("prop",{}).get("asset","") == "stone_wood_steps": wood_areas.append(Vector2(object.position.x,object.position.z))
 		scanned_wood = true
 	var wooden := wood_areas.any(func(point): return point.distance_squared_to(Vector2(at.x,at.z))<3.0)
-	var file := "snow.mp3" if Params.MAP_THEME == "christmas" else "wood.mp3" if wooden or at.y-world.T(at.x,at.z)>.15 else "walk.mp3"
+	var file := "se_walk_snow.mp3" if Params.MAP_THEME == "christmas" else "wood.mp3" if wooden or at.y-world.T(at.x,at.z)>.15 else "walk.mp3"
 	if steps.get_meta("file","") != file:
 		steps.stream = _stream(file).duplicate()
 		steps.stream.loop = true
