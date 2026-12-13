@@ -430,6 +430,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
+	# 설치형(EXE) 창을 닫을 때: 저장하고 바로 끝냄. 엔진이 그래픽 메모리를 정리하는 단계에서
+	# 내보낸 EXE가 비정상 종료(작동 중지 창)되던 문제를 피함. 에디터·웹은 예전 그대로
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and OS.has_feature("template") and not OS.has_feature("web"):
+		if g and ui: g.save()   # 게임이 시작된 뒤에만 (복구 화면에서는 저장 파일을 덮어쓰지 않음)
+		OS.kill(OS.get_process_id())
+		return
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if world:
 			world.keys = {}
