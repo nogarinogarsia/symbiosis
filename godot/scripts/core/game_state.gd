@@ -6,7 +6,7 @@ extends RefCounted
 const KEY := "catgene-save-v1"
 const NPC_DEF := [
 	{"id": "n1", "name": "지우", "icon": "🌰"}, {"id": "n2", "name": "지혜", "icon": "☁️"}, {"id": "n3", "name": "하은", "icon": "🍑"},
-	{"id": "n4", "name": "아형", "icon": "🍬"}, {"id": "n5", "name": "김윤지 교수님", "icon": "🎀"},
+	{"id": "n4", "name": "아형", "icon": "🍬"}, {"id": "n5", "name": "예공", "icon": "🎀"},
 ]
 
 static var current: GameState
