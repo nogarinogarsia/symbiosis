@@ -217,7 +217,24 @@ func test_rarer_cats_chain_longer_combos() -> void:
 		check(best <= BreedChallengeSim.COMBO_MAX[other],"grade %d combo stays within its limit"%other)
 		longest.append(best)
 	check(longest[4] >= 3,"mythical chains three skills (got %d)"%longest[4])
-	check(longest[2] >= 2,"rare chains two skills (got %d)"%longest[2])
+	check(longest[3] >= 2,"epic chains two skills (got %d)"%longest[3])
+	check_eq(longest[0],0)   # 커먼: 기술 없음
+
+
+## 커먼·언커먼은 대시·순간이동 없음, 레어는 대시만, 에픽부터 전부
+func test_skills_by_grade() -> void:
+	var seen := [{},{},{},{},{}]
+	for other in 5:
+		for seed_value in 12:
+			var sim := BreedChallengeSim.new(0,other,"skills-%d-%d"%[other,seed_value])
+			for tick in 1800:
+				sim.advance(1.0/60,sim.bar<sim.face)
+				if sim.state not in [BreedChallengeSim.State.READY,BreedChallengeSim.State.PLAYING]: break
+				if sim.skill != "": seen[other][sim.skill] = true
+	for g in 2:
+		check(not seen[g].has("dash") and not seen[g].has("teleport"),"grade %d never dashes or teleports"%g)
+	check(seen[2].keys() == ["dash"] or seen[2].is_empty(),"rare only dashes (got %s)"%str(seen[2].keys()))
+	check(seen[4].has("dash") and seen[4].has("teleport"),"mythical uses dash and teleport")
 
 
 func test_every_neighbor_has_every_grade() -> void:
