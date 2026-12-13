@@ -3724,10 +3724,8 @@ func _open_panel(tab: String) -> void:
 		_navigate("npc:" + (U["npc"] if U["npc"] != null else g.npcs[0]["id"]) if tab == "npc" else tab)
 		return
 	if tab == "npc":
-		for z in world.zones:
-			if str(z["id"]).begins_with("npc:") and world.near_zone(z["id"]):
-				U["npc"] = str(z["id"]).substr(4)
-				break
+		# 겹치는 범위에 이웃 집이 둘이면 안내에 보이던 가장 가까운 집으로
+		if world.can_open("npc"): U["npc"] = _nearest_npc_zone().substr(4)
 		world.greet_npc(U["npc"])
 	stick_release()
 	world.keys = {}
@@ -3804,16 +3802,33 @@ func _update_location_menus() -> void:
 	place_btn.set_meta("act", here)
 	if here != "":
 		var parts := UIKit.split_icon(PLACE_BTN[here])
-		var nm: String = parts[1] if here != "npc" else _place_short("npc:" + str(U["npc"] if U["npc"] != null else g.npcs[0]["id"]))
+		# 이웃 집: 예전에 연 이웃이 아니라 지금 서 있는 곳에서 가장 가까운 이웃 집 이름 (WASD로 지나갈 때 이름이 안 바뀌던 문제)
+		var npc_zone := _nearest_npc_zone() if here == "npc" else ""
+		var nm: String = parts[1] if here != "npc" else _place_short(npc_zone)
 		place_btn.text = "%s %s" % [nm, "방문하기" if here == "npc" else "열기"]
 		place_btn.icon = null   # 아래 안내 알약에는 그림 없이 글자만
 		place_num.text = "%02d" % {"board":5,"breed": 1, "shop": 2, "dex": 3, "npc": 4}[here]
-		place_name.text = _place_short(here if here != "npc" else ("npc:" + str(U["npc"] if U["npc"] != null else g.npcs[0]["id"])))
+		place_name.text = _place_short(here if here != "npc" else npc_zone)
 	place_stamp.visible = false   # 장소 이름은 아래 안내 말풍선에 (화면을 덜 복잡하게)
 	if U["open"] and U["tab"] != "home" and not (world.near_zone(_breeding_zone()) if U["tab"] == "breed" else world.can_open(U["tab"])):
 		U["open"] = false
 		render()
 	call_deferred("_on_resize")
+
+
+## 지금 서 있는 곳에서 열 수 있는 이웃 집 중 가장 가까운 곳 ("npc:<id>")
+func _nearest_npc_zone() -> String:
+	var best := ""
+	var best_d := INF
+	var at: Vector2 = world.player_xz()
+	for z in Locations.nearby_zones(at, world.zones):
+		if not str(z["id"]).begins_with("npc:"): continue
+		var d := at.distance_to(Vector2(z["x"], z["z"]))
+		if d < best_d:
+			best_d = d
+			best = str(z["id"])
+	if best == "": best = "npc:" + str(U["npc"] if U["npc"] != null else g.npcs[0]["id"])
+	return best
 
 
 func _navigate(id) -> void:

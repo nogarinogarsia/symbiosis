@@ -12,25 +12,26 @@ const BAR_LENGTHS := [.24,.28,.32,.36,.40]
 const PROFILES := [
 	[.32,1.60,.6,.6,1.2,.22,3.2,.14],
 	[.38,2.00,.55,.5,1.05,.28,4.0,.22],
-	[.42,2.30,.5,.5,1.0,.30,4.4,.34],
+	[.42,2.30,.5,.5,1.0,.30,4.4,.14],   # 레어: 대시만 쓰니 덜 자주
 	[.51,2.90,.45,.4,.85,.36,5.4,.40],
 	[.58,3.50,.4,.35,.7,.42,6.4,.46]]
 ## 등급별 기술: 희귀할수록 쓸 수 있는 기술이 많고, 한 번에 이어 쓰는 콤보도 길어진다
 ##   dash=그 방향으로 속도를 한 번에 줌, zigzag=좌우로 흔들기, feint=한쪽으로 밀다 확 꺾기, teleport=예고 후 순간이동
-const SKILLS := [["dash"],["dash","zigzag"],["dash","zigzag","feint"],["dash","zigzag","feint","teleport"],["dash","zigzag","feint","teleport"]]
-const COMBO_MAX := [1,1,2,2,3]
-const DASH_SPEED := [.75,.85,.95,1.05,1.15]
+## 커먼·언커먼: 대시·순간이동 없음 (커먼은 기술 없음, 언커먼은 좌우 흔들기만) / 레어: 대시만 / 에픽·미시컬: 전부
+const SKILLS := [[],["zigzag"],["dash"],["dash","zigzag","feint","teleport"],["dash","zigzag","feint","teleport"]]
+const COMBO_MAX := [1,1,1,2,3]   # 레어는 대시를 한 번씩만
+const DASH_SPEED := [.75,.85,.70,1.05,1.15]   # 레어 대시는 조금 느리게
 const DASH_DRAG := 3.2
 const TELEPORT_WARN := .4
 const MAX_FACE_SPEED := .62
 ## 게이지: 안에 있으면 초당 FILL만큼 차고, 밖에 오래 있으면 초당 DRAIN만큼 빠진다
-const FILL := .12
-const DRAIN := .08
+const FILL := .1296   # 성공률 약 +5%p: 차는 속도 ×1.08
+const DRAIN := .0736   # 빠지는 속도 ×0.92
 ## 두 고양이 등급 차이가 EASY_GAP 이하(같은 등급·한 등급 차이)면 조금 쉽게: 더 빨리 차고 덜 빠진다
 ## 두 등급 이상 차이 나면 위 기본값 그대로
 const EASY_GAP := 1
-const EASY_FILL := .127
-const EASY_DRAIN := .076
+const EASY_FILL := .1372
+const EASY_DRAIN := .0699
 var state := State.READY
 var bar := .5
 var bar_velocity := 0.0
@@ -120,9 +121,9 @@ func _choose_input() -> void:
 	var p: Array = PROFILES[target_grade]
 	_next = rng.range_f(p[3],p[4])
 	# 기술·콤보 (시작 1.5초 뒤부터, 콤보 사이엔 쉬는 틈)
-	if elapsed>1.5 and elapsed-_last_pattern>=2.2 and rng.chance(p[7]):
+	var pool: Array = SKILLS[target_grade]
+	if not pool.is_empty() and elapsed>1.5 and elapsed-_last_pattern>=2.2 and rng.chance(p[7]):
 		_combo = []
-		var pool: Array = SKILLS[target_grade]
 		var length := 1 + rng.int_below(COMBO_MAX[target_grade])
 		for i in length:
 			var pick: String = rng.pick(pool)
