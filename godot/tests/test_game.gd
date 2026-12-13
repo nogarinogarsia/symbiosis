@@ -33,10 +33,10 @@ func test_new_cats_do_not_repeat_existing_names() -> void:
 		var c := g.make_founder("name-check")
 		check(not names.has(c["name"]), "새 고양이 이름이 기존 고양이와 겹치지 않음: " + c["name"])
 		names[c["name"]] = true
-	check_eq(CatEngine.unique_name("김치", {"김치": true}, "s1"), CatEngine.unique_name("김치", {"김치": true}, "s1"))
+	check_eq(CatEngine.unique_name("모찌", {"모찌": true}, "s1"), CatEngine.unique_name("모찌", {"모찌": true}, "s1"))
 	var all := {}
 	for n in CatEngine.NAMES: all[n] = true
-	check_eq(CatEngine.unique_name("김치", all, "s1"), "김치 2")
+	check_eq(CatEngine.unique_name("모찌", all, "s1"), "모찌 2")   # 이름 리스트를 다 쓰면 숫자
 
 
 func test_save_round_trip() -> void:
