@@ -38,6 +38,7 @@ func _schedule_render() -> void:
 	_render.call_deferred()
 
 var ballot_open := false
+var guestbook_open := false   # 전시 방명록 (포스트잇을 누르면)
 var board_pan: NoticeboardPan
 var last_leader_id := ""
 var celebrate_leader := false
@@ -74,7 +75,7 @@ func _restore_board_scroll(key: String,revision: int) -> void:
 func _render() -> void:
 	if not scroll_restoring and scroll_context!="":
 		for scroll in find_children("*","ScrollContainer",true,false): scroll_memory[scroll_context] = scroll.scroll_vertical
-	scroll_context = "detail:"+selected_cat if selected_cat!="" else "picking" if picking else "ranking" if ballot_open else "board"
+	scroll_context = "guestbook" if guestbook_open else "detail:"+selected_cat if selected_cat!="" else "picking" if picking else "ranking" if ballot_open else "board"
 	scroll_revision += 1
 	scroll_restoring = true
 	_render_pending = false
@@ -90,24 +91,27 @@ func _render() -> void:
 		remove_child(child)
 		child.queue_free()
 	var vp := get_viewport_rect().size
-	var space := vp*UIKit.UI_SCALE if ballot_open else vp
+	var space := vp*UIKit.UI_SCALE if ballot_open or guestbook_open else vp
 	var mobile := vp.x < 600 or vp.y > vp.x*1.05
 	var top := HBoxContainer.new()
 	top.position = Vector2(16,12)
 	top.size = Vector2(vp.x-32,44)
 	top.add_theme_constant_override("separation",10)
 	add_child(top)
-	if ballot_open:
+	if ballot_open or guestbook_open:
 		var back := UIKit.icon_button("back",func():
-			if selected_cat != "": selected_cat = ""
+			if guestbook_open: guestbook_open = false; message = ""
+			elif selected_cat != "": selected_cat = ""
 			else: ballot_open = false; picking = false
 			_render(),40,UIKit.CREAM,UIKit.INK)
 		back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		top.add_child(back)
-	var label := UIKit.label("인기 고양이 투표" if ballot_open else "마을 게시판",21 if mobile else 24,"#fff5dc",true,false)
+	var label := UIKit.label("방명록" if guestbook_open else "인기 고양이 투표" if ballot_open else "마을 게시판",21 if mobile else 24,"#fff5dc",true,false)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(label)
-	top.add_child(UIKit.icon_button("close",func(): closed.emit(),40,UIKit.CREAM,UIKit.INK))
+	var close_btn := UIKit.icon_button("close",func(): closed.emit(),40,UIKit.CREAM,UIKit.INK)
+	close_btn.set_meta("board_close", true)   # 전시 튜토리얼 화살표가 찾음
+	top.add_child(close_btn)
 	# 아래에 깔리는 게시판·포스터가 X 버튼 아래쪽을 덮어 클릭이 안 되던 문제: 위쪽 줄을 항상 맨 앞에
 	top.call_deferred("move_to_front")
 	var current_leader := VillageBallot.leader(game.village_ballot)
@@ -120,7 +124,9 @@ func _render() -> void:
 		leader_face = Thumbnails.get_crowned_portrait(game.cat(current_leader["catId"]),512,true)
 		_prepare_poster_name(game.cat(current_leader["catId"])["name"])
 	board_pan = null
-	if ballot_open and selected_cat != "":
+	if guestbook_open:
+		_render_guestbook(vp,space)
+	elif ballot_open and selected_cat != "":
 		_render_cat_detail(mobile)
 	elif ballot_open:
 		var scroll := ScrollContainer.new()
@@ -157,6 +163,9 @@ func _render() -> void:
 			var h: float = POSTER_HEIGHTS[i]
 			board_pan.posters.append({"rect": Rect2(POSTER_POSITIONS[i],Vector2(h*tex.get_width()/tex.get_height(),h)),"angle": deg_to_rad(POSTER_ANGLES[i]),"texture": tex})
 		board_pan.poster_pressed.connect(_show_poster)
+		if GameState.arcade:
+			for it in STICKIES: board_pan.stickies.append({"rect": it[0], "angle": deg_to_rad(it[2])})
+			board_pan.sticky_pressed.connect(_show_guestbook)
 	queue_redraw()
 	_restore_board_scroll(scroll_context,scroll_revision)
 
@@ -192,6 +201,74 @@ func _show_poster(tex: Texture2D) -> void:
 	tw.tween_property(shade,"modulate:a",1.0,.15)
 	tw.tween_property(pic,"scale",Vector2.ONE,.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if is_instance_valid(GameAudio.current): GameAudio.current.play("select")
+
+
+## 전시 방명록 (포스트잇을 누르면): 위에서부터 남긴 순서대로, 맨 아래에 새로 남기기
+const STICKIES := [[Rect2(848,580,78,82),"#e9c960",-4.0],[Rect2(1407,530,80,76),"#b8ce7b",5.0]]
+func _show_guestbook() -> void:
+	guestbook_open = true
+	message = ""
+	if is_instance_valid(GameAudio.current): GameAudio.current.play("select")
+	_render()
+
+
+func _render_guestbook(vp: Vector2,space: Vector2) -> void:
+	var sheet_width := minf(760,space.x-24)*.85
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation",8)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var entries := game.guestbook_entries()
+	entries.reverse()   # 최근에 남긴 글이 맨 위
+	for e in entries:
+		var who := UIKit.label(str(e["name"]),13,UIKit.INK,true,false)
+		var body := UIKit.label(str(e["text"]),13,UIKit.INK)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var line := VBoxContainer.new()
+		line.add_theme_constant_override("separation",2)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(UIKit.hbox([UIKit.icon("paw",14,UIKit.GREEN_INK),who],6))
+		line.add_child(body)
+		list.add_child(UIKit.box([line],UIKit.PANEL_2,UIKit.LINE,16,1,10))
+	var history := ScrollContainer.new()
+	history.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	history.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	history.add_child(list)
+	var input := LineEdit.new()
+	input.max_length = GameState.GUESTBOOK_TEXT_MAX
+	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	input.custom_minimum_size.y = 44
+	input.add_theme_font_size_override("font_size",14)
+	input.add_theme_color_override("font_color",Color(UIKit.INK))
+	input.add_theme_stylebox_override("normal",UIKit.sb("#ffffff",14,2,UIKit.LINE,Vector4(14,6,14,6)))
+	input.add_theme_stylebox_override("focus",UIKit.sb("#ffffff",14,2,UIKit.GREEN,Vector4(14,6,14,6)))
+	var submit := func():
+		var error := game.guestbook_add(input.text)
+		if error != "":
+			message = error
+			_render()
+			return
+		message = ""
+		if is_instance_valid(GameAudio.current): GameAudio.current.play("save")
+		_render()
+	input.text_submitted.connect(func(_t): submit.call())
+	var send := UIKit.button("남기기",submit,"leaf")
+	send.custom_minimum_size = Vector2(96,44)
+	var children: Array = []
+	if message != "": children.append(UIKit.center_label(message,11,UIKit.GREEN_INK))
+	children.append(history)
+	children.append(UIKit.hbox([UIKit.label(game.player_display_name(),13,UIKit.INK,true,false),input,send],8))
+	var paper := _paper(children,"#d18068")
+	# 위쪽 물결 테두리에 첫 카드 모서리가 걸리지 않게 위 여백을 넉넉히
+	paper.add_theme_stylebox_override("panel",UIKit.sb(Color.TRANSPARENT,0,0,Color.TRANSPARENT,Vector4(30,58,30,26)))
+	# 화면을 다 채우고, 입력 줄은 맨 아래 고정 (기록만 스크롤)
+	var h := vp.y-84
+	paper.position = Vector2((vp.x-sheet_width)/2,64)
+	paper.size = Vector2(sheet_width,h)
+	add_child(paper)
+	input.call_deferred("grab_focus")
+	# 열 때마다 맨 위(가장 최근 글)부터
+	scroll_memory["guestbook"] = 0
 
 
 func _close_poster() -> void:
@@ -261,8 +338,7 @@ func _draw_model_front(surface: Control,k: float) -> void:
 		_draw_pin(surface,Vector2(0,-rect.size.y/2+6),Color(POSTER_PINS[i]))
 		surface.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*k)
 	_draw_pin(surface,Vector2(1057,636),Color("#bd6846"))
-	_draw_sticky(surface,Rect2(848,580,78,82),Color("#e9c960"),deg_to_rad(-4),k)
-	_draw_sticky(surface,Rect2(1407,530,80,76),Color("#b8ce7b"),deg_to_rad(5),k)
+	for it in STICKIES: _draw_sticky(surface,it[0],Color(it[1]),deg_to_rad(it[2]),k)
 	surface.draw_set_transform(Vector2.ZERO)
 
 func _draw_sticky(surface: Control,rect: Rect2,color: Color,angle: float,k: float) -> void:

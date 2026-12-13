@@ -2,10 +2,12 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b4nires3vbm84"
-path="res://.godot/imported/grandma_tea_set_261203_2.jpg-2e681ce36c0aed594ec603d4abcc85e4.ctex"
+uid="uid://cvig5prhif6yg"
+path.s3tc="res://.godot/imported/grandma_tea_set_261206_Image_2.jpg-be096415a5dbaee766b65c9a22d4b19d.s3tc.ctex"
+path.etc2="res://.godot/imported/grandma_tea_set_261206_Image_2.jpg-be096415a5dbaee766b65c9a22d4b19d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0ecee6b2c010a1d1ba6107f9913470e1"
@@ -13,12 +15,12 @@ generator_parameters={
 
 [deps]
 
-source_file="res://assets/web/models/props/grandma_tea_set_261203_2.jpg"
-dest_files=["res://.godot/imported/grandma_tea_set_261203_2.jpg-2e681ce36c0aed594ec603d4abcc85e4.ctex"]
+source_file="res://assets/web/models/props/grandma_tea_set_261206_Image_2.jpg"
+dest_files=["res://.godot/imported/grandma_tea_set_261206_Image_2.jpg-be096415a5dbaee766b65c9a22d4b19d.s3tc.ctex", "res://.godot/imported/grandma_tea_set_261206_Image_2.jpg-be096415a5dbaee766b65c9a22d4b19d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -94,6 +94,7 @@ func _match_show_pairs(goal: String) -> void:
 		var summary := UIKit.hbox([_portrait(cat,58,true),identity,UIKit.label(Matchmaker.percent(pair["chance"]),14,UIKit.GREEN_INK,true,false)],10)
 		var partner: String = id
 		var action := UIKit.button("이웃집으로 가기" if g.source_of(id).begins_with("npc:") else "이 짝 선택",func(): _match_choose_pair(partner),"leaf",true)
+		action.set_meta("match_partner",id)
 		var own: Dictionary = g.cat(match_owned)
 		var reason := CatEngine.can_breed(own if own["sex"] == "M" else cat,own if own["sex"] == "F" else cat,g.now())
 		var content: Array = [summary]
@@ -113,7 +114,7 @@ func _match_choose_pair(id: String) -> void:
 		recommended_owner = source.substr(4)
 		U["npcSel"] = id
 		_navigate(source)
-		toast("%s와 %s의 교배는 이웃집에서 신청해 주세요" % [g.cat(match_owned)["name"],g.cat(id)["name"]])
+		if not quiet_match_toast: toast("%s와 %s의 교배는 이웃집에서 신청해 주세요" % [g.cat(match_owned)["name"],g.cat(id)["name"]])
 	else:
 		recommended_cat = ""
 		recommended_owner = ""
@@ -130,6 +131,8 @@ var logo: Control
 var coins_btn: Button
 var settings_btn: Button
 var cat_btn: Button
+var quiet_match_toast := false   # 전시 튜토리얼이 할머니 대사로 대신 안내할 때
+var tutorial_walk_text := false  # 전시 튜토리얼 중 이동 막대 문구
 var map_btn: Button
 var place_btn: Button
 var seat_btn: Button   # 컴퓨터: 의자 앉기·일어나기는 F (장소 열기 E와 따로)
@@ -227,7 +230,7 @@ func _ready() -> void:
 		"on_location": func(_z): _update_location_menus(),
 		"on_journey": func(id):
 			journey_bar.visible = id != null
-			journey_label.text = "%s(으)로 이동 중" % _place_short(id) if id != null else " "
+			journey_label.text = (UIKit.josa(_place_short(id), "으로", "로") + (" 걸어가고 있어요." if tutorial_walk_text else " 이동 중")) if id != null else " "
 			_layout_bars(),
 		"on_cat": _on_world_cat,
 		"on_cat_hold": _cat_hold_fx,
@@ -464,6 +467,11 @@ func _toggle_dev_panel() -> void:
 	col.add_child(UIKit.button("돈 없애기", _dev_action.bind("nocoins"), "leaf", true))
 	col.add_child(UIKit.button("모두 성체로", _dev_action.bind("grow"), "leaf", true))
 	col.add_child(UIKit.button("우리 +5", _dev_action.bind("pen"), "leaf", true))
+	if GameState.arcade:
+		col.add_child(UIKit.label("전시 순위 · %d마리" % g.load_hall().size(), 11, UIKit.INK2, true, false))
+		col.add_child(UIKit.pair(UIKit.button("순위 백업", _dev_action.bind("hall_backup"), "leaf", true),
+			UIKit.button("순위 초기화", _dev_action.bind("hall_clear"), "peach", true)))
+		col.add_child(UIKit.button("방명록 초기화 · %d개" % g.guestbook_entries().size(), _dev_action.bind("guestbook_clear"), "peach", true))
 	dev_panel.add_child(col)
 	add_child(dev_panel)
 	dev_panel.reset_size()
@@ -483,6 +491,17 @@ func _dev_action(kind: String) -> void:
 		"coins": g.dev_set_coins(99999)
 		"nocoins": g.dev_set_coins(0)
 		"pen": g.dev_add_pen(5)
+		"hall_backup":
+			var path := g.hall_backup()
+			toast(("순위를 백업했어요 · " + path) if path != "" else "백업할 순위가 없어요", path != "")
+		"guestbook_clear":
+			g.guestbook_clear()
+			toast("방명록을 비웠어요", true)
+			if is_instance_valid(dev_panel): _toggle_dev_panel(); _toggle_dev_panel()
+		"hall_clear":
+			g.hall_clear()
+			toast("전시 순위를 비웠어요", true)
+			if is_instance_valid(dev_panel): _toggle_dev_panel(); _toggle_dev_panel()
 		"grow":
 			for c in g.dev_grow_all():
 				toast("%s의 성격은 \"%s\"!" % [c["name"], Personality.PERSONALITIES[c["personality"]]["name"]], true)
@@ -1128,6 +1147,7 @@ func _card(c: Dictionary, opts := {}) -> Control:
 	var hover := UIKit.sb(UIKit.SAGE, 22, 0, UIKit.GOLD, Vector4(inset, inset, inset, inset))
 	var card := ClickCard.new().setup(normal, hover, dis)
 	card.resized.connect(func(): card.custom_minimum_size.y = roundf(card.size.x*.94))
+	card.set_meta("cat_id", c["id"])   # 전시 튜토리얼 화살표가 카드를 찾을 때 씀
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", int(opts.get("separation",7)))
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1581,6 +1601,7 @@ func _collection_tile(c: Dictionary, face := false, small := false) -> Control:
 		stamp.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		tile.add_child(stamp)
 	tile.pressed.connect(func(): U["sel"] = c["id"]; render())
+	tile.set_meta("cat_id", c["id"])   # 전시 튜토리얼 화살표가 찾을 때 씀
 	return tile
 
 
@@ -1708,7 +1729,9 @@ func _home_detail(c: Dictionary) -> void:
 		"look":
 			panel_body.add_child(UIKit.row([_personality_chip(c)]+_tags(c),4))
 			for entry in [["성장","아기" if Personality.growth_remaining(c,g.now())>0 else "성묘"],["세대","%d세대" % int(c.get("generation",1))]] + _coat_rows(c).map(func(r): return [r[1], r[2]]) + [[Params.income_label(),Params.income_text(CatEngine.income_per_hour(c))]]:
-				panel_body.add_child(_aligned_cat_info(entry[0],entry[1]))
+				var info_row := _aligned_cat_info(entry[0],entry[1])
+				info_row.set_meta("info", entry[0])   # 전시 튜토리얼: 수입 줄 가리키기
+				panel_body.add_child(info_row)
 			for kv in [["whisker","수염 길이"],["ear","귀 크기"],["face","얼굴 둥글기"],["bulk","살찐 정도"]]:
 				var name_label := UIKit.label(kv[1],11,UIKit.INK2,false,false)
 				name_label.custom_minimum_size.x = 86
@@ -3131,7 +3154,10 @@ func _show_settings() -> void:
 	var nav := VBoxContainer.new()
 	nav.add_theme_constant_override("separation", 5)
 	nav.custom_minimum_size = Vector2(110, 0)
-	for it in [["display", "🐱  화면"], ["sound", "🔊  소리"], ["help", "❔  도움말"], ["save", "💾  저장 관리"], ["new", "🔄  새 게임"]]:
+	var tabs := [["display", "🐱  화면"], ["sound", "🔊  소리"], ["help", "❔  도움말"], ["save", "💾  저장 관리"], ["new", "🔄  새 게임"]]
+	if GameState.arcade: tabs.append(["end", "🚪  게임 종료"])
+	if U["settings"] == "end" and not GameState.arcade: U["settings"] = "sound"
+	for it in tabs:
 		var key: String = it[0]
 		var b := UIKit.button(it[1], func(): U["settings"] = key; _show_settings(), "leaf" if U["settings"] == key else "gray", true)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -3155,6 +3181,11 @@ func _show_settings() -> void:
 			body.add_child(UIKit.button("⬆ 백업 불러오기",_restore,"pale"))
 			body.add_child(UIKit.hint("불러오면 현재 진행이 교체돼요. 먼저 백업을 보관해 주세요."))
 			if g.save_error != "": body.add_child(UIKit.label(g.save_error,11,UIKit.RED))
+		"end":
+			body.add_child(UIKit.label("게임 종료",16,UIKit.INK,true))
+			var finish := UIKit.button("🚪  게임 종료", _arcade_finish, "peach")
+			finish.custom_minimum_size.y = 44
+			body.add_child(finish)
 		"new":
 			body.add_child(UIKit.feature_note("empty-bed","새로운 마을 시작","새 게임을 시작하면 현재 진행이 교체돼요. 소중한 기록을 먼저 보관해 주세요."))
 			var keep := CheckBox.new()
@@ -3462,6 +3493,29 @@ func _dev(v: String) -> void:
 func _new_game_modal() -> void:
 	U["settings"] = "new"
 	_show_settings()
+
+
+## 전시(아케이드) 모드: 앞사람 차례 끝 → 게시한 고양이는 순위에 남기고 새 게임, 다음 사람 이름 받기
+func _arcade_finish() -> void:
+	_close_modal()
+	g.arcade_finish()
+	U["sel"] = g.mine[0]
+	U["care"] = null
+	U["homeMode"] = "list"
+	U["settings"] = "sound"
+	U["breed"] = {"father": null, "mother": null, "slot": "father", "src": "mine"}
+	if U["open"]: _close_panel()
+	_after_tick()
+	render()
+	start_tutorial()
+
+
+## 전시(아케이드) 모드: 새 관람객 튜토리얼 (프롤로그 → 이름 → … → 게시판). 이름 입력도 튜토리얼 안에서
+var tutorial: ExhibitionTutorial
+func start_tutorial() -> void:
+	if is_instance_valid(tutorial): tutorial.queue_free()
+	tutorial = ExhibitionTutorial.new().setup(g, world, self)
+	get_parent().add_child(tutorial)
 
 
 func _do_reset() -> void:

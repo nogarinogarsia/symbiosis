@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://c5st5y0gkr4st"
-path="res://.godot/imported/grandma_tea_set_261203.glb-141867067f038d4a8103e613bb1989ac.scn"
+uid="uid://bssn50sf1bgem"
+path="res://.godot/imported/grandma_tea_set_261206.glb-41c76bc0f18f0360c1e9c540212aea23.scn"
 
 [deps]
 
-source_file="res://assets/web/models/props/grandma_tea_set_261203.glb"
-dest_files=["res://.godot/imported/grandma_tea_set_261203.glb-141867067f038d4a8103e613bb1989ac.scn"]
+source_file="res://assets/web/models/props/grandma_tea_set_261206.glb"
+dest_files=["res://.godot/imported/grandma_tea_set_261206.glb-41c76bc0f18f0360c1e9c540212aea23.scn"]
 
 [params]
 

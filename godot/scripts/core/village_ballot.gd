@@ -36,7 +36,8 @@ static func seed_entries(npcs: Array) -> Dictionary:
 	return {"entries":entries,"voted":[]}
 
 static func post(data: Dictionary,id: String,owned: Array) -> bool:
-	if not owned.has(id) or data["entries"].size()>=50: return false
+	# 전시 모드에서 앞사람들이 남긴 고양이("hall")는 이 판의 게시 한도(50)에 세지 않는다
+	if not owned.has(id) or data["entries"].filter(func(e): return not e.get("hall",false)).size()>=50: return false
 	for entry in data["entries"]:
 		if entry["catId"] == id: return false
 	data["entries"].append({"catId":id,"votes":0,"owner":"나"})

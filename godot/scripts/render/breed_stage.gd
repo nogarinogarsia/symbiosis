@@ -73,7 +73,7 @@ func _add_cat(cat: Dictionary) -> Dictionary:
 	var root := CatModel.build(cat)
 	root.scale = Vector3.ONE * 0.0001
 	add_child(root)
-	if root.has_method("set_portrait_lighting"): root.set_portrait_lighting(true)
+	# 마을과 같은 조명(전역 반구광·방향광)으로 그린다 — 초상화 조명은 쓰지 않는다
 	var entry := {"cat": cat, "root": root, "face": 0.0, "box": _extent(root)}
 	cats.append(entry)
 	return entry

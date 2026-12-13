@@ -1,6 +1,19 @@
 class_name UIKit
 extends RefCounted
 const UI_SCALE := 0.8
+
+
+## 받침에 따라 조사 고르기: josa("사랑방","으로","로") → "사랑방으로". 받침이 ㄹ이면 "으로" 대신 "로"
+static func josa(word: String, with_final: String, without: String) -> String:
+	if word == "":
+		return word + without
+	var code := word.unicode_at(word.length() - 1)
+	if code < 0xAC00 or code > 0xD7A3:
+		return word + without
+	var final := (code - 0xAC00) % 28
+	if final == 0 or (with_final == "으로" and final == 8):
+		return word + without
+	return word + with_final
 ## 공통 UI 모양 (2026-12 · 레퍼런스: 모여봐요 동물의 숲 UI + MEOW VILLAGE 컨셉 시트 + Piece by Piece의 물결 창·바느질).
 ## 하나의 규칙으로 통일:
 ## - 표면은 모두 따뜻한 크림 + 갈색 글자 + 부드러운 그림자 (창·알약·알림·버튼 모두 같은 재질, 어두운 반투명 없음)

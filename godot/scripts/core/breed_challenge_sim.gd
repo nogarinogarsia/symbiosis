@@ -23,6 +23,14 @@ const DASH_SPEED := [.75,.85,.95,1.05,1.15]
 const DASH_DRAG := 3.2
 const TELEPORT_WARN := .4
 const MAX_FACE_SPEED := .62
+## 게이지: 안에 있으면 초당 FILL만큼 차고, 밖에 오래 있으면 초당 DRAIN만큼 빠진다
+const FILL := .12
+const DRAIN := .08
+## 두 고양이 등급 차이가 EASY_GAP 이하(같은 등급·한 등급 차이)면 조금 쉽게: 더 빨리 차고 덜 빠진다
+## 두 등급 이상 차이 나면 위 기본값 그대로
+const EASY_GAP := 1
+const EASY_FILL := .127
+const EASY_DRAIN := .076
 var state := State.READY
 var bar := .5
 var bar_velocity := 0.0
@@ -51,10 +59,15 @@ var _dash_left := 0.0
 var teleport_to := -1.0     # 순간이동 예고 중이면 도착 위치 (화면에 표시)
 var skill := ""             # 지금 쓰는 기술 (화면 효과용)
 var _outside := 0.0
+var fill_rate := FILL
+var drain_rate := DRAIN
 
 func _init(own_grade: int, other_grade: int, seed_value: String) -> void:
 	bar_length = BAR_LENGTHS[clampi(own_grade,0,4)]
 	target_grade = clampi(other_grade,0,4)
+	if absi(clampi(own_grade,0,4)-target_grade) <= EASY_GAP:
+		fill_rate = EASY_FILL
+		drain_rate = EASY_DRAIN
 	rng = Rng.new(seed_value)
 
 func advance(delta: float, held: bool) -> void:
@@ -95,10 +108,10 @@ func _tick(held: bool) -> void:
 	inside = absf(face-bar)<=bar_length/2
 	if inside:
 		_outside = 0
-		progress += .12*STEP
+		progress += fill_rate*STEP
 	else:
 		_outside += STEP
-		if elapsed>.65 and _outside>.1: progress -= .08*STEP
+		if elapsed>.65 and _outside>.1: progress -= drain_rate*STEP
 	progress = clampf(progress,0,1)
 	if progress >= 1: state = State.SUCCESS
 	elif progress <= 0 or elapsed >= 30: state = State.FAILED

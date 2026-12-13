@@ -2,6 +2,9 @@ class_name NoticeboardPan
 extends Control
 signal popular_pressed
 signal poster_pressed(texture: Texture2D)
+signal sticky_pressed
+## 전시 방명록: 누를 수 있는 포스트잇 [{rect, angle}] (게시판 이미지 좌표). 비어 있으면 누를 수 없음
+var stickies: Array = []
 ## 건의 05: 크게 볼 수 있는 포스터 [{rect, angle, texture}] (게시판 이미지 좌표, 그리는 순서대로)
 var posters: Array = []
 var surface: Control
@@ -68,6 +71,12 @@ func _end(id: int,at: Vector2) -> void:
 	pointer = -2
 	if maxf(moved,at.distance_to(drag_start)) >= 8: return
 	var p := (at-surface.position)/image_scale
+	for it in stickies:
+		var r: Rect2 = it["rect"]
+		var local: Vector2 = (p-r.get_center()).rotated(-float(it["angle"]))
+		if absf(local.x) <= r.size.x/2+6 and absf(local.y) <= r.size.y/2+6:
+			sticky_pressed.emit()
+			return
 	if POPULAR.has_point(p):
 		popular_pressed.emit()
 		return

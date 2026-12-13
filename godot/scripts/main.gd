@@ -46,6 +46,8 @@ func _ready() -> void:
 	if mobile_page:
 		# 모바일 페이지는 예전 그대로: 주소에 exhibition=1 이 있을 때만 전시 모드
 		Params.exhibition = str(JavaScriptBridge.eval("location.search",true)).contains("exhibition=1")
+	# 전시(아케이드) 모드: 설치형(EXE·에디터 실행) 전시 모드에서만. 웹 링크·모바일은 지금 그대로
+	GameState.arcade = Params.exhibition and not OS.has_feature("web")
 	# Exhibition timing and village theme are independent settings.
 	Params.MAP_THEME = "christmas" if "--christmas" in OS.get_cmdline_user_args() else "normal"
 	if OS.has_feature("web") and str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('theme') || ''",true)) == "christmas": Params.MAP_THEME = "christmas"
@@ -84,7 +86,8 @@ func _start() -> void:
 		await get_tree().process_frame
 		await _draft_state(web_review)
 	elif OS.get_environment("NYANG_BENCH") == "":
-		if g.player_name == "": ui.show_player_name_prompt()
+		# 전시(아케이드): 새 관람객은 튜토리얼부터 (이름은 튜토리얼 안에서 입력)
+		if g.player_name == "": ui.start_tutorial() if GameState.arcade else ui.show_player_name_prompt()
 		else: _show_title()
 
 

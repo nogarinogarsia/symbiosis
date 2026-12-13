@@ -28,9 +28,18 @@ var offset: float = 0
 var seq: int = 0
 var event_log: Array = []
 var village_ballot: Dictionary = {}
+## 전시(아케이드) 모드: 기기 하나로 여러 사람이 차례로 플레이. 게시판에 올린 고양이는 게임이 바뀌어도 순위에 남는다.
+## 순위 저장소는 게임 저장과 따로 둔 파일(user://exhibition-hall.json). 게시·투표·저장 때마다 자동으로 기록한다.
+const HALL_KEY := "exhibition-hall"
+const HALL_MAX := 60          # 순위에 남기는 고양이 수 (넘치면 표가 가장 적고 오래된 것부터 뺀다)
+static var arcade := false
+var hall_cats := {}           # 앞사람들이 남긴 고양이 (내 고양이·마을 고양이와 따로)
 var save_error := ""
 var load_issue = null   # {raw, message}
 var _breed_attempt := {} # Transient, pair-bound authorization. Never serialized.
+## 전시 튜토리얼 연출용 (저장 안 함): 다음 교배 결과를 정해진 모습으로
+var tutorial_next := ""        # "grade:N" = 그 등급 아기, "plain" = 보너스 없는 평범한 아기, "phenotype:<id>" / "calico:<n>" = 그 모습으로
+var tutorial_skip_challenge := false   # 튜토리얼 이웃 교배: 이웃이 바로 수락(미니게임 없음)
 
 
 ## localStorage 대신 쓰는 저장소. 기본은 user:// 파일
@@ -192,6 +201,7 @@ func new_game() -> void:
 			ids.append(make_graded_founder("npc" + n["id"], grade, npc_grade_sex(npcs.size(), grade))["id"])
 		entry["cats"] = ids
 		npcs.append(entry)
+	hall_sync()
 	save()
 
 
@@ -280,6 +290,7 @@ func save() -> bool:
 	if load_issue != null:
 		save_error = "기존 저장을 보호하고 있어요. 복구 화면에서 진행 방법을 선택해 주세요."
 		return false
+	_write_hall()
 	if storage.set_item(save_key(), export_save()):
 		save_error = ""
 		return true
@@ -290,7 +301,7 @@ func save() -> bool:
 func snapshot() -> Dictionary:
 	return {"playerName":player_name,"coins": coins, "incomeRemainder": income_remainder, "penLevel": pen_level, "penBonus": pen_bonus, "cats": cats, "mine": mine, "shop": shop,
 		"npcs": npcs, "dex": dex, "lastCollect": last_collect, "shopRefreshAt": shop_refresh_at, "offset": offset, "seq": seq,
-		"villageBallot": village_ballot, "log": event_log, "version": 2, "npcAllGrades": true, "npcFourCats": true, "exhibition": Params.exhibition, "savedAt": clock.call()}
+		"villageBallot": _ballot_for_save(), "log": event_log, "version": 2, "npcAllGrades": true, "npcFourCats": true, "exhibition": Params.exhibition, "savedAt": clock.call()}
 
 
 func export_save() -> String:
@@ -385,6 +396,7 @@ func import_save(raw) -> String:
 	if not bool(data.get("npcFourCats", false)): ensure_npc_all_grades()
 	load_issue = null
 	ensure_shop_variety()
+	hall_sync()
 	save()
 	return ""
 
@@ -439,7 +451,160 @@ func reset() -> void:
 
 
 func cat(id) -> Variant:
-	return cats.get(id) if id != null else null
+	if id == null: return null
+	return cats[id] if cats.has(id) else hall_cats.get(id)
+
+
+# ───── 전시(아케이드) 순위 저장소 ─────
+
+## 앞사람 차례를 끝낸다: 게시한 고양이를 순위에 남기고, 나머지 진행은 지우고 새 게임으로
+func arcade_finish() -> void:
+	load_issue = null
+	save()
+	storage.remove_item(save_key())
+	new_game()
+
+
+func load_hall() -> Array:
+	var raw = storage.get_item(HALL_KEY)
+	if raw == null: return []
+	var data = JSON.parse_string(str(raw))
+	if not data is Dictionary or not data.get("entries") is Array: return []
+	var out := []
+	for e in data["entries"]:
+		if e is Dictionary and e.get("catId") is String and e.get("cat") is Dictionary and str(e["cat"].get("id","")) == e["catId"]:
+			out.append(e)
+	return out
+
+
+## 게시판에 앞사람들 고양이를 붙인다 (게임 저장에는 넣지 않고, 매번 순위 저장소에서 다시 붙인다)
+## 순위가 비어 있으면(처음 시작·순위 파일 삭제) 마을 주민 지우·하은·아형의 고양이를 1~3위(5·3·2표)로 넣어 둔다
+const HALL_SEED := [["지우", 5], ["하은", 3], ["아형", 2]]
+
+func hall_sync() -> void:
+	if not arcade: return
+	if village_ballot.is_empty(): village_ballot = {"entries": [], "voted": []}
+	# 전시 모드 게시판 = 순위 저장소 고양이 + 지금 사람이 올린 고양이. 예전 기본 게시물(이웃 17·12·9표)은 쓰지 않는다
+	village_ballot["entries"] = village_ballot["entries"].filter(func(e): return e.get("owner","") == "나" and not e.get("hall",false))
+	hall_cats = {}
+	var hall := load_hall()
+	if hall.is_empty():
+		hall = _hall_seed()
+		storage.set_item(HALL_KEY, JSON.stringify({"version":1,"entries":hall}))
+	var present := {}
+	for e in village_ballot["entries"]: present[e["catId"]] = true
+	for h in hall:
+		var id: String = h["catId"]
+		if present.has(id): continue
+		if not cats.has(id):
+			var c: Dictionary = _normalize_cat(h["cat"].duplicate(true))
+			c["fatherId"] = null
+			c["motherId"] = null
+			hall_cats[id] = c
+		var supporters := {}
+		var raw_sup = h.get("supporters",{})
+		if raw_sup is Dictionary:
+			for who in raw_sup: supporters[str(who)] = int(raw_sup[who])
+		village_ballot["entries"].append({"catId":id,"votes":maxi(0,int(h.get("votes",0))),"owner":str(h.get("owner","")),"supporters":supporters,"hall":true})
+		present[id] = true
+
+
+func _hall_seed() -> Array:
+	var out := []
+	for i in HALL_SEED.size():
+		var who: String = HALL_SEED[i][0]
+		for n in npcs:
+			if n["name"] == who and not n["cats"].is_empty() and cats.has(n["cats"][0]):
+				var c: Dictionary = cats[n["cats"][0]]
+				out.append({"catId":c["id"],"cat":c.duplicate(true),"owner":who,"votes":HALL_SEED[i][1],"supporters":{},"at":now()-HALL_SEED.size()+i})
+				break
+	return out
+
+
+func _ballot_for_save() -> Dictionary:
+	if village_ballot.is_empty() or not village_ballot.get("entries",[]).any(func(e): return e.get("hall",false)): return village_ballot
+	var out := village_ballot.duplicate(true)
+	out["entries"] = out.get("entries",[]).filter(func(e): return not e.get("hall",false))
+	var hall_ids := {}
+	for e in village_ballot["entries"]:
+		if e.get("hall",false): hall_ids[e["catId"]] = true
+	out["voted"] = out.get("voted",[]).filter(func(id): return not hall_ids.has(id))
+	return out
+
+
+## 게시판 상태를 순위 저장소에 기록: 앞사람 고양이는 표 수만 갱신, 지금 사람이 올린 고양이는 이름과 함께 추가
+func _write_hall() -> void:
+	if not arcade or village_ballot.is_empty(): return
+	var list := load_hall()
+	var index := {}
+	for i in list.size(): index[list[i]["catId"]] = i
+	for e in village_ballot.get("entries",[]):
+		var id: String = e["catId"]
+		if e.get("hall",false):
+			if index.has(id):
+				list[index[id]]["votes"] = int(e["votes"])
+				list[index[id]]["supporters"] = e.get("supporters",{}).duplicate()
+		elif e.get("owner","") == "나" and cats.has(id):
+			var rec := {"catId":id,"cat":cats[id].duplicate(true),"owner":player_display_name(),"votes":int(e["votes"]),
+				"supporters":e.get("supporters",{}).duplicate(),"at":now()}
+			if index.has(id):
+				rec["at"] = list[index[id]].get("at",now())
+				list[index[id]] = rec
+			else:
+				index[id] = list.size()
+				list.append(rec)
+	if list.size() > HALL_MAX:
+		list.sort_custom(func(a,b): return float(a.get("at",0)) > float(b.get("at",0)) if int(a.get("votes",0)) == int(b.get("votes",0)) else int(a.get("votes",0)) > int(b.get("votes",0)))
+		list = list.slice(0,HALL_MAX)
+	# 바뀐 게 없으면 순위 파일을 다시 쓰지 않음 (예전엔 저장할 때마다 덮어씀)
+	var out := JSON.stringify({"version":1,"entries":list})
+	if out != str(storage.get_item(HALL_KEY)): storage.set_item(HALL_KEY, out)
+
+
+## 전시 방명록: 게시판 포스트잇을 누르면 남긴다. 게임이 바뀌어도 남는 별도 파일(user://exhibition-guestbook.json)
+const GUESTBOOK_KEY := "exhibition-guestbook"
+const GUESTBOOK_MAX := 500
+const GUESTBOOK_TEXT_MAX := 80
+
+func guestbook_entries() -> Array:
+	var raw = storage.get_item(GUESTBOOK_KEY)
+	if raw == null: return []
+	var data = JSON.parse_string(str(raw))
+	if not data is Dictionary or not data.get("entries") is Array: return []
+	return data["entries"].filter(func(e): return e is Dictionary and e.get("text") is String and e.get("name") is String)
+
+
+## 방명록 남기기. 실패하면 이유를 돌려준다 ("" = 성공)
+func guestbook_add(text: String) -> String:
+	var body := text.strip_edges().replace("\r","").replace("\n"," ")
+	if body == "": return "내용을 적어 주세요"
+	body = body.left(GUESTBOOK_TEXT_MAX)
+	var list := guestbook_entries()
+	list.append({"name":player_display_name(),"text":body,"at":now()})
+	if list.size() > GUESTBOOK_MAX: list = list.slice(list.size()-GUESTBOOK_MAX)
+	if not storage.set_item(GUESTBOOK_KEY, JSON.stringify({"version":1,"entries":list})): return "저장하지 못했어요"
+	return ""
+
+
+func guestbook_clear() -> void:
+	storage.remove_item(GUESTBOOK_KEY)
+
+
+## 운영자용: 순위 저장소 비우기
+func hall_clear() -> void:
+	storage.remove_item(HALL_KEY)
+	hall_sync()
+	save()
+
+
+## 운영자용: 순위 저장소를 날짜 붙은 파일로 복사. 만든 파일의 실제 경로를 돌려준다 ("" = 실패·비어 있음)
+func hall_backup() -> String:
+	var raw = storage.get_item(HALL_KEY)
+	if raw == null: return ""
+	var d := Time.get_datetime_dict_from_system()
+	var key := "%s-backup-%04d%02d%02d-%02d%02d%02d" % [HALL_KEY, d["year"], d["month"], d["day"], d["hour"], d["minute"], d["second"]]
+	if not storage.set_item(key, str(raw)): return ""
+	return ProjectSettings.globalize_path("user://%s.json" % key)
 
 
 func my_cats() -> Array:
@@ -718,6 +883,7 @@ func check_breed(father, mother, cost_override := -1) -> String:
 
 
 func requires_breed_challenge(father_id: String,mother_id: String) -> bool:
+	if tutorial_skip_challenge and (source_of(father_id).begins_with("npc:") or source_of(mother_id).begins_with("npc:")): return false
 	return mine.has(father_id) != mine.has(mother_id)
 
 
@@ -765,6 +931,8 @@ func do_breed(father_id: String, mother_id: String) -> Dictionary:
 	cancel_breed_challenge()
 	var cost := 0 if prepaid else breed_cost(f,m)
 	var kitten := CatEngine.breed(f, m, "k-" + _uid(), now())
+	if tutorial_next != "":
+		kitten = _tutorial_kitten(f, m, kitten)
 	add_cat(kitten)
 	coins -= cost
 	var t := now()
@@ -775,6 +943,99 @@ func do_breed(father_id: String, mother_id: String) -> Dictionary:
 	refill_shop()
 	save()
 	return {"kitten": kitten, "cost": cost, "reward": reward, "father": f, "mother": m}
+
+
+## 튜토리얼 연출: 실제 유전 규칙 안에서 원하는 결과가 나올 때까지 다시 뽑고, 끝내 안 나오면 모습만 맞춰 줌
+func _tutorial_kitten(f: Dictionary, m: Dictionary, kitten: Dictionary) -> Dictionary:
+	var want := tutorial_next
+	tutorial_next = ""
+	tutorial_skip_challenge = false
+	if want.begins_with("grade:"):
+		# 등급 고정(첫 아기 언커먼 등): 유전 규칙 안에서 그 등급이 나올 때까지 다시 뽑고, 끝내 없으면 가장 가까운 등급
+		var goal := int(want.get_slice(":", 1))
+		var best := kitten
+		best["special"] = null
+		best["costume"] = null
+		CatEngine.finalize_cat(best)
+		for attempt in 96:
+			if int(best["grade"]) == goal: break
+			var k := CatEngine.breed(f, m, "tut-%d-%s" % [attempt, _uid()], now())
+			k["special"] = null
+			k["costume"] = null
+			CatEngine.finalize_cat(k)
+			if absi(int(k["grade"]) - goal) < absi(int(best["grade"]) - goal):
+				best = k
+		# 부모 조합으로는 그 등급이 안 나올 때(예: 시작 검은 고양이 BBDD): 다른 튜토리얼 연출처럼 모습만 맞춰 줌
+		var tweaks := [{"D": ["d", "d"]}, {"B": ["b", "b"]}, {"D": ["d", "d"], "B": ["b", "b"]}, {"S": ["S", "s"]}]
+		for tw in tweaks:
+			if int(best["grade"]) == goal: break
+			var k: Dictionary = best.duplicate(true)
+			for locus in tw: k["genome"][locus] = tw[locus]
+			CatEngine.finalize_cat(k)
+			if int(k["grade"]) == goal:
+				best = k
+		return best
+	if want == "plain":
+		kitten["special"] = null
+		kitten["costume"] = null
+		return CatEngine.finalize_cat(kitten)
+	for attempt in 64:
+		var k := CatEngine.breed(f, m, "tut-%d-%s" % [attempt, _uid()], now())
+		k["special"] = null
+		k["costume"] = null
+		CatEngine.finalize_cat(k)
+		if (want.begins_with("calico:") and k["catalogId"] == want) or k["ph"]["id"] == want.trim_prefix("phenotype:") or k["catalogId"] == want:
+			return k
+	if want.begins_with("calico:"):
+		kitten["sex"] = "F"
+		kitten["genome"]["O"] = ["O","o"]
+		kitten["genome"]["C"] = ["C","C"]
+		kitten["calicoPattern"] = int(want.get_slice(":",1))
+	kitten["special"] = null
+	kitten["costume"] = null
+	return CatEngine.finalize_cat(kitten)
+
+
+## 전시 튜토리얼 첫 사랑방 교배: 엄마가 될 손님을 늘 커먼 성묘 암컷으로 (미니게임 난이도가 관람객마다 같게).
+## 사랑방에 이미 있으면 그 손님, 없으면 손님 한 마리를 초콜릿(커먼) 암컷으로 바꾼다. 손님 id를 돌려준다
+func seed_tutorial_guest(father: Dictionary) -> String:
+	var pick := ""
+	for cid in shop:
+		var c = cat(cid)
+		if c == null or c["sex"] != "F" or int(c["grade"]) != 0 or c.get("special") != null or c.get("costume") != null: continue
+		if c.get("personality") != null and check_breed(father, c) == "": return cid
+		if pick == "": pick = cid
+	if pick == "":
+		for cid in shop:
+			if cat(cid) != null and (pick == "" or cat(cid)["sex"] == "F"): pick = cid
+			if pick != "" and cat(pick)["sex"] == "F": break
+	if pick == "": return ""
+	var c: Dictionary = cat(pick)
+	c["sex"] = "F"
+	if int(c.get("grade", -1)) != 0 or c.get("special") != null or c.get("costume") != null:
+		c["genome"] = Genetics.normalize(Genetics.parse_genotype("bbDDss"), "F")
+	c["special"] = null
+	c["costume"] = null
+	c["lastBreedAt"] = -1e15   # 바로 교배할 수 있게 (오래전에 한 것으로)
+	c["birthTime"] = now() - 2 * Params.growth_ms()
+	CatEngine.finalize_cat(c)
+	Personality.finalize_personality(c, now())
+	return pick
+
+
+## 전시 튜토리얼: 풍차 옆 3번 집 이웃(n3 하은)의 첫 고양이를 삼색(레어) 암컷으로 — 할머니 추천 → 이웃 방문 장면용
+func seed_tutorial_neighbor() -> String:
+	for n in npcs:
+		if n["id"] != "n3": continue
+		var c = cat(n["cats"][1])
+		c["sex"] = "F"
+		c["genome"] = Genetics.normalize(Genetics.parse_genotype("BbDdss"), "F")
+		c["genome"]["O"] = ["O","o"]
+		c["calicoPattern"] = 0
+		c["birthTime"] = now() - 2 * Params.growth_ms()
+		CatEngine.finalize_cat(c)
+		return c["id"]
+	return ""
 
 
 func save_key() -> String:

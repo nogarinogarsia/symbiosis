@@ -45,6 +45,7 @@ var suspended := false
 var inside := {}
 var stick := Vector2.ZERO
 var player: Node3D
+var cinema := false   # 전시 튜토리얼 프롤로그: 카메라를 연출 스크립트가 직접 움직임
 var cam_pos := Vector3.ZERO
 var view_distance := 13.5
 ## 마우스 휠 확대·축소: 기본 시야(13.5)가 가운데, 한 칸에 ZOOM_STEP씩 ZOOM_MIN~ZOOM_MAX 배율
@@ -1985,7 +1986,7 @@ func _process(delta: float) -> void:
 	var portrait := vps.y > vps.x
 	camera.keep_aspect = Camera3D.KEEP_WIDTH if portrait else Camera3D.KEEP_HEIGHT
 	camera.fov = 40.0 if portrait else 36.0
-	place_camera()
+	if not cinema: place_camera()
 	_frustum = camera.get_frustum()
 	var marker := pen_upgrade_anchor + Vector3(0, 2.3, 0)
 	var vp := get_viewport().get_visible_rect().size
