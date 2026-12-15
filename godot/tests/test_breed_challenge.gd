@@ -107,7 +107,11 @@ func test_every_external_parent_keeps_full_cooldown_and_shop_presence() -> void:
 		g.coins = 100000
 		var own: Dictionary = g.cat(g.mine[0])
 		var target := g.make_founder("rest-test-"+source,{"sex":"F"})
-		if source == "shop": g.shop.append(target["id"])
+		if source == "shop":
+			# 사랑방은 암컷 SHOP_SIZE 마리로 꽉 차 있으니, 한 마리를 바꿔 넣어 실제 게임과 같은 크기로 둠
+			var females := g.shop.filter(func(id): return g.cat(id)["sex"] == "F")
+			g.shop.erase(females.back())
+			g.shop.append(target["id"])
 		else: g.npcs[0]["cats"].append(target["id"])
 		var attempt := g.begin_breed_challenge(own["id"],target["id"])
 		check(attempt.has("sim"),"eligible pair starts")
@@ -244,12 +248,14 @@ func test_every_neighbor_has_every_grade() -> void:
 		var seen := {}
 		for i in g.npcs.size():
 			var list: Array = g.npcs[i]["cats"]
-			check_eq(list.map(func(id): return g.cat(id)["grade"]), [0,1,2,3,4], "neighbor %d has every grade" % i)
+			# 이웃마다 4마리: 이웃마다 한 등급씩 빠지고, 빠진 등급은 다른 이웃이 가짐
+			check_eq(list.map(func(id): return g.cat(id)["grade"]), GameState.npc_grades(i), "neighbor %d has its grades" % i)
 			for id in list: seen["%d%s" % [g.cat(id)["grade"], g.cat(id)["sex"]]] = true
 		for grade in 5:
 			for sex in ["M", "F"]: check(seen.has("%d%s" % [grade, sex]), "grade %d %s is in the village" % [grade, sex])
 		var old := g.snapshot().duplicate(true)
 		old.erase("npcAllGrades")
+		old.erase("npcFourCats")
 		for n in old["npcs"]: n["cats"] = n["cats"].slice(0, 2)
 		check_eq(g.import_save(JSON.stringify(old)), "", "old save loads")
 
