@@ -36,6 +36,7 @@ var modal_pending_title := ""
 var modal_scroll_revision := 0
 var modal_scroll_restoring := false
 var match_choices := {}
+var match_pending_pair := {}   # 사랑방 할머니가 이어 준 내 고양이 + 이웃 고양이: 그 이웃집에 도착하면 교배 창에 둘 다 올림
 
 func _show_matchmaker() -> void:
 	if not (world.near_zone("breed") or world.near_zone("matchmaker") or (world.activities and world.activities.seated == world.activities.tea_seat and world.activities.tea_seat != null)):
@@ -113,6 +114,7 @@ func _match_choose_pair(id: String) -> void:
 		recommended_cat = id
 		recommended_owner = source.substr(4)
 		U["npcSel"] = id
+		match_pending_pair = {"own": match_owned, "partner": id, "owner": source.substr(4)}
 		_navigate(source)
 		if not quiet_match_toast: toast("%s와 %s의 교배는 이웃집에서 신청해 주세요" % [g.cat(match_owned)["name"],g.cat(id)["name"]])
 	else:
@@ -221,6 +223,7 @@ func _ready() -> void:
 	mobile_forced = mobile_forced or "--mobile" in OS.get_cmdline_user_args()
 	_build_layout()
 	audio.set_volumes(Preferences.load_audio(g.storage))
+	world.movement_lock = blocks_movement
 	world.hooks = {
 		"on_pen_anchor": _on_pen_anchor,
 		"on_zone": func(id, _clicked): _handle_zone(id),
@@ -3671,7 +3674,25 @@ func _handle_zone(id: String) -> void:
 		_open_panel("home")
 	elif id.begins_with("npc:"):
 		U["npc"] = id.substr(4)
+		if _open_pending_match(id.substr(4)): return
 		_open_panel("npc")
+
+
+## 사랑방 할머니가 이어 준 짝의 이웃집에 오면: 이웃 패널 대신 교배 창에 내 고양이와 이웃 고양이를 둘 다 올려 둠
+## (전시 튜토리얼은 이웃 카드 → 교배 신청을 직접 눌러 보는 흐름이라 그대로 둠)
+func _open_pending_match(owner: String) -> bool:
+	if match_pending_pair.is_empty() or is_instance_valid(tutorial): return false
+	var pair := match_pending_pair
+	if pair["owner"] != owner: return false
+	match_pending_pair = {}
+	var own: String = pair["own"]
+	var partner: String = pair["partner"]
+	if not g.mine.has(own) or g.source_of(partner) != "npc:" + owner: return false
+	_npc_breed(partner)
+	var B: Dictionary = U["breed"]
+	B[B["slot"]] = own
+	render()
+	return true
 
 
 func _seat_action() -> void:
@@ -3738,6 +3759,19 @@ const PLACE_TABS := ["npc", "shop", "breed", "dex"]
 func blocks_world_pointer() -> bool:
 	if modal.visible: return true
 	return bool(U["open"]) and not (U["tab"] in PLACE_TABS)
+
+
+## 이 창들이 떠 있는 동안은 플레이어가 움직이지 않음 (WASD·방향키·클릭 이동 모두):
+## 게시판(인기 투표·방명록·상세 포함) · 팝업 창(할머니 매칭·상세보기·지도·설정·우리 관리·결과·확인창) · 교배 미니게임 · 내 고양이 창.
+## 장소 창(사랑방·도서관·이웃 방문)과 돌봄 카드는 걸어서 벗어날 수 있게 그대로 둠
+func blocks_movement() -> bool:
+	if is_instance_valid(board_view) or modal.visible or bool(U["busy"]): return true
+	return bool(U["open"]) and U["tab"] == "home"
+
+
+## UI 창(장소 창·내 고양이·팝업·게시판·돌봄 카드·교배 미니게임)이 떠 있으면 마우스 휠로 카메라를 당기거나 밀지 않음
+func blocks_zoom() -> bool:
+	return modal.visible or bool(U["open"]) or bool(U["busy"]) or U["care"] != null or is_instance_valid(board_view)
 
 
 func _close_panel() -> void:
@@ -3824,6 +3858,8 @@ func _navigate(id) -> void:
 	if recommended_cat!="" and str(id)!="npc:"+recommended_owner:
 		recommended_cat = ""
 		recommended_owner = ""
+	if not match_pending_pair.is_empty() and str(id) != "npc:" + str(match_pending_pair["owner"]):
+		match_pending_pair = {}
 	audio.play("select")
 	if id == "shop":
 		_close_modal()
