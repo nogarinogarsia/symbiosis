@@ -198,7 +198,7 @@ func test_shop_refresh() -> void:
 	var deadline := g.shop_refresh_at
 	check_eq(g.refresh_shop(deadline - 1), false)
 	check_eq(g.refresh_shop(deadline), true)
-	check_eq(g.shop.size(), 8)
+	check_eq(g.shop.size(), Params.SHOP_SIZE * 2)   # 수컷·암컷 각각 SHOP_SIZE 마리
 	for id in g.shop:
 		check(not previous.has(id), "새 입고")
 	for id in previous:
