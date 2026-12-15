@@ -2616,7 +2616,7 @@ func _show_result(r: Dictionary, kitten_cried := false) -> void:
 	stage.add_child(stamp)
 	items.append(stage)
 	items.append(UIKit.center_label("이름을 지어 주세요", 14, UIKit.INK, true))
-	var name_input := LineEdit.new()
+	var name_input := HangulImeFix.attach(LineEdit.new())
 	name_input.text = k["name"]
 	name_input.placeholder_text = "이름 · 1~12자"
 	name_input.max_length = 12
@@ -2927,7 +2927,7 @@ func _npc_view() -> void:
 # ───────────────────────── 모달 ─────────────────────────
 func show_player_name_prompt() -> void:
 	choosing_player_name = true
-	var input := LineEdit.new()
+	var input := HangulImeFix.attach(LineEdit.new())
 	input.placeholder_text = "이름을 알려주세요 (1~12자)"
 	input.max_length = 12
 	input.custom_minimum_size.y = 52

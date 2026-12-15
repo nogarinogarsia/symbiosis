@@ -234,7 +234,7 @@ func _render_guestbook(vp: Vector2,space: Vector2) -> void:
 	history.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	history.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	history.add_child(list)
-	var input := LineEdit.new()
+	var input := HangulImeFix.attach(LineEdit.new())
 	input.max_length = GameState.GUESTBOOK_TEXT_MAX
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	input.custom_minimum_size.y = 44
