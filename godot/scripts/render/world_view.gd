@@ -2056,7 +2056,7 @@ func _move_player(dt: float, t: float) -> void:
 	var dx := 0.0
 	var dz := 0.0
 	var follows_route := false
-	if enabled:
+	if enabled and not (movement_lock.is_valid() and movement_lock.call()):
 		dx = stick.x
 		dz = stick.y
 		if keys.has("w") or keys.has("arrowup"):
@@ -2276,6 +2276,7 @@ func _update_cats(dt: float, t: float) -> void:
 
 ## false면 걸어서 장소에 들어가도 창이 저절로 열리지 않음 (컴퓨터: E키로 열기). 지도에서 골라 도착하면 그대로 열림
 var walk_auto_open := true
+var movement_lock := Callable()   # 참이면 플레이어가 움직이지 않음 (GameUI.blocks_movement: 게시판·팝업·내 고양이 창 등)
 
 func check_zones() -> void:
 	var p := player_xz()
