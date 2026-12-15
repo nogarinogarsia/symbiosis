@@ -299,7 +299,7 @@ func test_cat_body_spacing_allows_small_parts_but_not_body_stacking() -> void:
 	var holder := Node3D.new()
 	world.cat_objs["one"] = {"id":"one","holder":holder}
 	check(not world.cat_body_clear(Vector2(.3,0),"two"),"body overlap rejected")
-	check(world.cat_body_clear(Vector2(.7,0),"two"),"nearby cats and tails remain free")
+	check(world.cat_body_clear(Vector2(WorldView.CAT_SPACING + .05,0),"two"),"nearby cats and tails remain free")
 	check(world.cat_body_clear(Vector2.ZERO,"one"),"self ignored")
 	holder.free(); world.free()
 
