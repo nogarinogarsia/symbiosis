@@ -10,7 +10,7 @@ func _init() -> void:
 	amount = 800
 	lifetime = 14.0
 	preprocess = 14.0                 # 시작하자마자 화면에 눈이 가득
-	local_coords = false             # 카메라를 따라 움직여도 이미 떨어지는 눈은 제자리
+	local_coords = true              # 눈이 카메라와 함께 움직임: 걸어도 앞쪽이 비지 않고 서 있을 때와 같은 양으로 보임
 	emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	emission_box_extents = AREA * 0.5
 	direction = Vector3(0.25, -1, 0.1)
