@@ -439,6 +439,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if (not event.pressed or world.enabled) and world.handle_key(event):
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton or event is InputEventMouseMotion:
+		# UI 창이 떠 있으면 휠로 카메라 줌을 바꾸지 않음
+		if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and ui.blocks_zoom():
+			get_viewport().set_input_as_handled()
+			return
 		# 창(내 고양이·상세보기 등)이 열려 있으면 창 밖 맵을 눌러도 캐릭터가 움직이지 않게
 		if ui.blocks_world_pointer():
 			world.release_pointer()
